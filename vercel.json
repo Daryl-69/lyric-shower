@@ -5,8 +5,8 @@
   "buildCommand": null,
   "outputDirectory": ".",
   "routes": [
-    { "src": "/download/windows", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.2/Lyric-Shower-Setup-1.1.2.exe" } },
-    { "src": "/download/mac", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.2/Lyric-Shower-1.1.2-universal.dmg" } },
+    { "src": "/download/windows", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.3/Lyric-Shower-Setup-1.1.3.exe" } },
+    { "src": "/download/mac", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.3/Lyric-Shower-1.1.3-universal.dmg" } },
     { "src": "/", "dest": "/site/index.html" },
     { "handle": "filesystem" }
   ]
