@@ -131,3 +131,16 @@ assert.ok(red.includes(5), `halfway between, the short way round: ${red}`);
 assert.strictEqual(pickHue(red, 12345, 3), pickHue(red, 12345, 3), 'the same line keeps its colours');
 console.log('keyword colours: ok');
 
+// ---------- Other devices ----------
+// The sharing server only hands out files on its list; a script missing from it breaks the page on every other
+// device (i18n.js was, in 1.1.0-1.1.3). Every script and stylesheet index.html loads must be on the list.
+{
+  const fs = require('fs');
+  const list = eval(fs.readFileSync('main.js', 'utf8').match(/const SHARE_FILES = (\/.*\/);/)[1]);
+  const page = fs.readFileSync('index.html', 'utf8');
+  const files = [...page.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map((m) => `/${m[1]}`);
+  assert.ok(files.length >= 7, files);
+  assert.deepStrictEqual(files.filter((f) => !list.test(f)), [], 'files the shared page loads but the server refuses');
+  console.log('shared page files: ok');
+}
+

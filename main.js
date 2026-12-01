@@ -254,7 +254,7 @@ async function direct(req) {
 // Off until the user opens "Show on another device". A random key in the link keeps others on the network out:
 // without it a browser gets the page but no song and no controls.
 const SHARE_PORT = 7171;
-const SHARE_FILES = /^\/(index\.html|style\.css|fonts\.css|renderer\.js|lyrics\.js|shared\.js|stars\.js|reel\.js|assets\/fonts\/[\w.-]+\.woff2)$/;
+const SHARE_FILES = /^\/(index\.html|style\.css|fonts\.css|i18n\.js|renderer\.js|lyrics\.js|shared\.js|stars\.js|reel\.js|assets\/fonts\/[\w.-]+\.woff2)$/; // every file index.html loads (test.js checks)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const shareClients = new Set();
 let shareServer = null;
