@@ -122,3 +122,12 @@ assert.deepStrictEqual(graphemes('ভালো'), ['ভা', 'লো']);
 assert.deepStrictEqual(graphemes('día'), ['d', 'í', 'a']);
 console.log('languages: ok');
 
+// ---------- Keyword colours ----------
+const near = (h, to) => Math.min(Math.abs(h - to), 360 - Math.abs(h - to));
+assert.ok(keywordHues(null).length >= 8, 'no cover: the full spread of colours');
+const red = keywordHues({ a: [350, 0.8], b: [20, 0.7] }); // a red-orange cover, across 0 degrees
+assert.ok(red.every((h) => h >= 0 && h < 360 && (near(h, 350) <= 30 || near(h, 20) <= 30)), `stays near the cover: ${red}`);
+assert.ok(red.includes(5), `halfway between, the short way round: ${red}`);
+assert.strictEqual(pickHue(red, 12345, 3), pickHue(red, 12345, 3), 'the same line keeps its colours');
+console.log('keyword colours: ok');
+

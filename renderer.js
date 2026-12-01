@@ -1,4 +1,4 @@
-/* global cleanMeta, findLyrics, toLines, Stars, Reel, isKeyword, pickHue, lineSeed, paletteOf */
+/* global cleanMeta, findLyrics, toLines, Stars, Reel, isKeyword, keywordHues, pickHue, lineSeed, paletteOf */
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
 const body = document.body;
@@ -10,7 +10,7 @@ const el = {
 };
 
 let settings = { style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, clock: 'bold', clockColor: 'auto', fullscreen: false };
-let kwPulse = 0, albumHue = 268;
+let kwPulse = 0, kwHues = keywordHues(null); // keyword colours: the cover's, or every colour
 let track = null; // { key, lines, status }
 const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
 let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
@@ -177,7 +177,7 @@ function render() {
       chunkLen++;
       w.el = document.createElement('span');
       w.el.className = w.end - w.start > 1.2 ? 'w long' : 'w';
-      w.kh = settings.colorWords && isKeyword(w) ? pickHue(albumHue, seed, j) : null;
+      w.kh = settings.colorWords && isKeyword(w) ? pickHue(kwHues, seed, j) : null;
       if (w.kh != null) {
         w.el.classList.add('kw');
         w.el.style.setProperty('--kh', w.kh);
@@ -491,15 +491,32 @@ function setArt(url) {
   img.src = url;
 }
 
-function setPalette({ a, b }) {
+function setPalette(p) {
+  const { a, b } = p, cover = p !== DEFAULT;
   const sat = (s) => Math.round(Math.min(0.95, Math.max(0.5, s)) * 100);
   root.style.setProperty('--a', `hsl(${a[0]} ${sat(a[1])}% 60%)`);
   root.style.setProperty('--b', `hsl(${b[0]} ${sat(b[1])}% 60%)`);
   root.style.setProperty('--soft', `hsl(${a[0]} ${sat(a[1])}% 84%)`);
+  root.style.setProperty('--soft-b', `hsl(${b[0]} ${sat(b[1])}% 82%)`);
   root.style.setProperty('--deep', `hsl(${a[0]} ${Math.round(a[1] * 45)}% 7%)`);
+  // Keywords take the cover's corner of the colour wheel, muted for a black-and-white cover; every colour without one.
+  root.style.setProperty('--ks', cover && a[1] < 0.3 ? '40%' : '95%');
   Stars.setColor(a[0], sat(a[1]));
-  albumHue = a[0];
+  kwHues = keywordHues(cover ? p : null);
+  recolourKeywords();
   motion.palette = { a, b };
+}
+
+// A new cover recolours the keywords already on screen, without laying the lyrics out again.
+function recolourKeywords() {
+  track?.lines.forEach((l, i) => {
+    const seed = lineSeed(l.text, i);
+    l.words.forEach((w, j) => {
+      if (w.kh == null) return;
+      w.kh = pickHue(kwHues, seed, j);
+      w.el?.style.setProperty('--kh', w.kh);
+    });
+  });
 }
 
 // ---------- Pop and Cover: motion-graphics looks drawn full screen at the screen's own size (reel.js) ----------

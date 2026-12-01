@@ -16,10 +16,18 @@ function isKeyword(w) {
   return w.end - w.start > 0.9 || (bare.length >= 5 && !SMALL.has(bare));
 }
 
-// A hue for keyword j of a line: the album's own colours first, then a spread of vivid ones.
-function pickHue(albumHue, seed, j) {
-  const choices = [albumHue, (albumHue + 40) % 360, ...VIVID];
-  return Math.round(choices[(seed + j * 7) % choices.length]);
+// The colours keywords use. With a cover: its own corner of the colour wheel (its two main hues, their near
+// neighbours and the hue halfway between them). Without one: the full spread of vivid colours.
+function keywordHues(palette) {
+  if (!palette) return VIVID;
+  const [ha] = palette.a, [hb] = palette.b;
+  const mid = ha + ((((hb - ha) % 360) + 540) % 360 - 180) / 2; // halfway, the short way round
+  return [ha, hb, ha - 24, hb + 24, mid, ha + 24, hb - 24].map((h) => Math.round(((h % 360) + 360) % 360));
+}
+
+// A hue for keyword j of a line, from those colours (the same line always gets the same ones).
+function pickHue(hues, seed, j) {
+  return hues[(seed + j * 7) % hues.length];
 }
 
 // A stable number per line, so the same line always gets the same colours and bubble side.
@@ -55,4 +63,4 @@ function hsl(r, g, b) {
   return [(h * 60 + 360) % 360, s, l];
 }
 
-if (typeof module !== 'undefined') module.exports = { isKeyword, pickHue, lineSeed, graphemes };
+if (typeof module !== 'undefined') module.exports = { isKeyword, keywordHues, pickHue, lineSeed, graphemes };

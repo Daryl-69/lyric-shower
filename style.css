@@ -213,10 +213,10 @@ body.paused .edge { animation-play-state: paused; }
 @keyframes spin { to { --spin: 360deg; } }
 
 /* ---------- Colourful keywords ---------- */
-.lyrics .w.kw .c.on { color: hsl(var(--kh) 95% 78%) !important; animation-name: bloom-kw !important; }
+.lyrics .w.kw .c.on { color: hsl(var(--kh) var(--ks, 95%) 78%) !important; animation-name: bloom-kw !important; }
 @keyframes bloom-kw {
-  from { text-shadow: 0 0 .1em #fff, 0 0 .5em hsl(var(--kh) 95% 65%), 0 0 1.1em hsl(var(--kh) 95% 55% / .8); }
-  to   { text-shadow: 0 0 .35em hsl(var(--kh) 95% 62% / .55); }
+  from { text-shadow: 0 0 .1em #fff, 0 0 .5em hsl(var(--kh) var(--ks, 95%) 65%), 0 0 1.1em hsl(var(--kh) var(--ks, 95%) 55% / .8); }
+  to   { text-shadow: 0 0 .35em hsl(var(--kh) var(--ks, 95%) 62% / .55); }
 }
 
 /* ---------- Lock-screen layout: clock up top, music controls on the left (not in Aura) ---------- */
@@ -403,7 +403,7 @@ body[data-style="messages"].gap .lyrics::after {
   -webkit-background-clip: text; background-clip: text;
   transition: transform .45s cubic-bezier(.34, 1.56, .64, 1);
 }
-[data-style="karaoke"] .line.active .w.kw { --fill: hsl(var(--kh) 95% 76%); }
+[data-style="karaoke"] .line.active .w.kw { --fill: hsl(var(--kh) var(--ks, 95%) 76%); }
 [data-style="karaoke"] .lyrics .line.active .w .c { color: transparent !important; animation: none !important; }
 [data-style="karaoke"] .line.active .w.now { transform: translateY(-.05em) scale(calc(1.03 + var(--kick) * .04)); filter: drop-shadow(0 0 .3em color-mix(in oklab, var(--fill) 55%, transparent)); }
 [data-style="karaoke"] .line.active .w.sung { filter: drop-shadow(0 0 .18em color-mix(in oklab, var(--fill) 35%, transparent)); }
@@ -432,7 +432,7 @@ body[data-style="messages"].gap .lyrics::after {
 [data-style="captions"] .w.in { display: inline-block; animation: cap-in .42s cubic-bezier(.34, 1.7, .6, 1) both; }
 @keyframes cap-in { from { opacity: 0; transform: scale(.35) translateY(.35em); } }
 [data-style="captions"] .w.now { background: var(--cap, var(--a)); -webkit-text-stroke: 0; text-shadow: none; transform: rotate(-2.5deg) scale(calc(1.08 + var(--kick) * .08)); }
-[data-style="captions"] .w.kw.now { --cap: hsl(var(--kh) 85% 50%); }
+[data-style="captions"] .w.kw.now { --cap: hsl(var(--kh) var(--ks, 85%) 50%); }
 [data-style="captions"] .w.now .c.on { color: #fff !important; }
 [data-style="captions"] .dots, [data-style="captions"] .note { left: 50%; top: 56%; translate: -50% -50%; text-align: center; }
 
@@ -471,6 +471,10 @@ body[data-style="messages"].gap .lyrics::after {
 [data-clock-color="sky"] .clock { --clock: #6cc8ff; }
 [data-clock-color="pink"] .clock { --clock: #ff7ac2; }
 [data-clock-color="lilac"] .clock { --clock: #c3adff; }
+/* Automatic: the cover's own colours, light enough to read, as a two-tone blend; with no cover, every colour in
+   turn. Neon keeps the stronger album colour, and blood is always red. */
+[data-clock-color="auto"] .clock { --clock: var(--soft); --clock-2: var(--soft-b); }
+body.no-art[data-clock-color="auto"]:not([data-clock="blood"]) .clock { --clock: hsl(var(--hue) 95% 72%); --clock-2: hsl(calc(var(--hue) + 140) 95% 70%); animation: hue 9s linear infinite; }
 [data-clock-color="auto"][data-clock="neon"] .clock { --clock: var(--a); }
 [data-clock-color="auto"][data-clock="blood"] .clock { --clock: #b30d18; }
 
@@ -481,7 +485,7 @@ body[data-style="messages"].gap .lyrics::after {
 .clock .time b.turn { animation: digit-in .7s var(--ease); }
 @keyframes digit-in { from { opacity: 0; transform: translateY(.14em); filter: blur(6px); } }
 /* Two-colour fills for the solid styles. */
-body:is([data-clock="bold"], [data-clock="thin"], [data-clock="serif"], [data-clock="stacked"], [data-clock="dots"]):is([data-clock-color="gradient"], [data-clock-color="rainbow"]) .clock .time {
+body:is([data-clock="bold"], [data-clock="thin"], [data-clock="serif"], [data-clock="stacked"], [data-clock="dots"]):is([data-clock-color="gradient"], [data-clock-color="rainbow"], [data-clock-color="auto"]) .clock .time {
   background: linear-gradient(120deg, var(--clock), var(--clock-2)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .dial { display: none; }

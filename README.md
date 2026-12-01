@@ -59,12 +59,12 @@ Pick one in **Settings › Lyrics** (or from the tray menu):
 | **Pop** | Huge bold words spring in one by one, keywords in colour, a bar sweeping under the sung word. |
 | **Cover** | The album cover on the left; serif lines come into focus letter by letter on the right. |
 
-Everywhere, longer words and held notes get their own colour and the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left (the cover with a ring showing how far into the song you are, previous, play/pause, next, and a volume slider for your speakers: drag it, click it, scroll over it or use the arrow keys).
+Everywhere, longer words and held notes get their own colour, taken from the song's cover (its corner of the colour wheel; every colour when there's no cover), and the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left (the cover with a ring showing how far into the song you are, previous, play/pause, next, and a volume slider for your speakers: drag it, click it, scroll over it or use the arrow keys).
 
 You can also choose:
 
 - **Background:** the album cover, plain black, or see-through over your desktop.
-- **Clock:** 12 styles (bold, thin, serif, stacked, outline, neon, glass, liquid glass, flip, LED dots, analog, blood drip) and 11 colours.
+- **Clock:** 12 styles (bold, thin, serif, stacked, outline, neon, glass, liquid glass, flip, LED dots, analog, blood drip) and 11 colours. **Automatic** blends the cover's colours, or cycles through every colour when there's no cover.
 - **Full screen:** the overlay becomes a normal full-screen window. Press Esc to go back.
 - **Float above other apps:** off by default, so your apps cover the lyrics like a desktop widget. Turn it on to keep them on top of everything. Full screen is always on top.
 - **Timing:** nudge the lyrics earlier or later if a song is off.

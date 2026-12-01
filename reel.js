@@ -1,4 +1,4 @@
-/* global isKeyword, pickHue, lineSeed, Director */
+/* global isKeyword, keywordHues, pickHue, lineSeed, Director */
 // Lyric video styles for the studio, drawn on a 1080×1920 canvas.
 // Every frame is a pure function of song time, so the preview and the exported video match exactly.
 const Reel = (() => {
@@ -18,6 +18,7 @@ const Reel = (() => {
   function prepare({ title, artist, lines, art, palette }) {
     const [ha, sa] = palette.a, [hb, sb] = palette.b;
     const sat = (s) => Math.round(Math.min(0.95, Math.max(0.5, s)) * 100);
+    const hues = keywordHues(art ? palette : null); // the cover's colours, or every colour without one
     const s = {
       title, artist, art,
       accent: `hsl(${ha} ${sat(sa)}% 62%)`, accent2: `hsl(${hb} ${sat(sb)}% 62%)`,
@@ -25,7 +26,7 @@ const Reel = (() => {
       cache: new Map(),
       lines: lines.map((l, i) => {
         const seed = lineSeed(l.text, i);
-        return { ...l, seed, me: seed % 10 < 3, words: l.words.map((w, j) => ({ ...w, kw: isKeyword(w), hue: pickHue(ha, seed, j) })) };
+        return { ...l, seed, me: seed % 10 < 3, words: l.words.map((w, j) => ({ ...w, kw: isKeyword(w), hue: pickHue(hues, seed, j) })) };
       }),
     };
     s.duration = (lines.length ? lines[lines.length - 1].end : 0) + 4;
