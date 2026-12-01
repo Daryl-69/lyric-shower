@@ -27,9 +27,6 @@ body {
   background: var(--win); color: var(--text); font: 13px/1.35 var(--font); -webkit-font-smoothing: antialiased;
   user-select: none; cursor: default;
 }
-/* On a Mac the window itself is see-through, so the sidebar shows the system's vibrancy. */
-body.mac { background: transparent; }
-body.mac .sidebar { background: transparent; }
 body.mac .lights { visibility: hidden; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; border-radius: 6px; }
@@ -164,6 +161,50 @@ select.popup {
 .about span { color: var(--muted); }
 
 .empty { padding: 40px 0; text-align: center; color: var(--muted); }
+
+/* ---------- Liquid glass (in the manner of LastWave's glass chrome) ----------
+   The system blurs what's behind the window; the page only tints it and draws glass panes: a bright rim where
+   light catches the top edge, a soft sheen across, a darker lower edge, and a shadow that lifts the pane. */
+body.glass {
+  --side: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .02));
+  --pane: rgb(0 0 0 / .06);
+  --group: linear-gradient(165deg, rgb(255 255 255 / .13), rgb(255 255 255 / .045) 42%, rgb(255 255 255 / .075));
+  --rim: rgb(255 255 255 / .24); --rim-low: rgb(255 255 255 / .05); --edge: rgb(255 255 255 / .07);
+  --field: rgb(0 0 0 / .18); --button: linear-gradient(180deg, rgb(255 255 255 / .2), rgb(255 255 255 / .08));
+  --track: rgb(255 255 255 / .14); --sep: rgb(255 255 255 / .09);
+  background: transparent;
+}
+@media (prefers-color-scheme: light) {
+  body.glass {
+    --side: linear-gradient(180deg, rgb(255 255 255 / .38), rgb(255 255 255 / .18));
+    --pane: rgb(255 255 255 / .12);
+    --group: linear-gradient(165deg, rgb(255 255 255 / .82), rgb(255 255 255 / .55) 42%, rgb(255 255 255 / .7));
+    --rim: rgb(255 255 255 / .95); --rim-low: rgb(0 0 0 / .04); --edge: rgb(0 0 0 / .06);
+    --field: rgb(0 0 0 / .06); --button: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 255 255 / .7));
+    --track: rgb(0 0 0 / .12); --sep: rgb(0 0 0 / .07);
+  }
+}
+body.glass .sidebar { background: var(--side); border-right: 1px solid var(--edge); }
+body.glass .content { background: var(--pane); }
+body.glass .group, body.glass .about {
+  position: relative; background: var(--group); border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 -1px 0 var(--rim-low), 0 0 0 1px var(--edge), 0 12px 30px -20px rgb(0 0 0 / .55);
+}
+/* The sheen: light pooled near the top-left, as on curved glass */
+body.glass .group::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 70% at 15% -25%, rgb(255 255 255 / .16), transparent 60%);
+}
+body.glass .search { box-shadow: inset 0 1px 2px rgb(0 0 0 / .22), inset 0 -1px 0 rgb(255 255 255 / .08); }
+body.glass .page-tab[aria-selected="true"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), 0 6px 14px -6px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+body.glass :is(.btn, select.popup, .stepper) { box-shadow: inset 0 1px 0 var(--rim), 0 0 0 .5px var(--edge), 0 3px 8px -3px rgb(0 0 0 / .35); }
+body.glass .switch { box-shadow: inset 0 1px 2px rgb(0 0 0 / .25); }
+body.glass .switch::after { background: radial-gradient(circle at 35% 28%, #fff, #ececf1 70%); box-shadow: 0 1px 3px rgb(0 0 0 / .35), inset 0 -1px 1px rgb(0 0 0 / .08); }
+body.glass .badge { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), inset 0 -1px 0 rgb(0 0 0 / .12); }
+body.glass .tile img { box-shadow: 0 0 0 1px var(--edge), 0 6px 14px -6px rgb(0 0 0 / .5); }
 
 /* Thin overlay-style scrollbars, as on a Mac */
 ::-webkit-scrollbar { width: 11px; }

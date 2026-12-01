@@ -20,7 +20,9 @@ function info(name) {
   return r;
 }
 const found = ['Music', 'Spotify'].map((n) => { try { return info(n); } catch (e) { return null; } }).filter(Boolean);
-JSON.stringify(found.find((x) => x.playing) || found[0] || null);
+const now = found.find((x) => x.playing) || found[0] || null;
+if (now) try { const sa = Application.currentApplication(); sa.includeStandardAdditions = true; now.vol = sa.getVolumeSettings().outputVolume / 100; } catch (e) {}
+JSON.stringify(now);
 `;
 
 // Apple Music's cover is only reachable as raw data; this writes it to a file the app then reads.
@@ -69,7 +71,7 @@ function startMacHelper(emit, onError) {
           emit(JSON.stringify({ art: null }));
           cover(np, k);
         }
-        emit(JSON.stringify({ title: np.title, artist: np.artist, album: np.album, app: np.app, duration: np.duration, pos: np.pos, playing: np.playing, estimated: false, joinedMidway: false }));
+        emit(JSON.stringify({ title: np.title, artist: np.artist, album: np.album, app: np.app, duration: np.duration, pos: np.pos, playing: np.playing, estimated: false, joinedMidway: false, vol: np.vol }));
       }
     } catch (e) {
       if (++failures === 6) onError(`can't ask Music or Spotify what's playing (${e.message.split('\n')[0]}). Allow Lyric Shower under System Settings > Privacy & Security > Automation`);
@@ -82,6 +84,7 @@ function startMacHelper(emit, onError) {
   const VERBS = { toggle: 'playpause', next: 'nextTrack', prev: 'previousTrack' };
   return {
     command(cmd) {
+      if (cmd.startsWith('vol ')) return osa(['-e', `set volume output volume ${Math.round(Math.min(1, Math.max(0, +cmd.slice(4))) * 100)}`]).catch(() => {});
       if (current && VERBS[cmd]) osa(['-l', 'JavaScript', '-e', `Application(${JSON.stringify(current.app)}).${VERBS[cmd]}()`]).catch(() => {});
     },
     stop() { clearInterval(timer); },

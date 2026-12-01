@@ -268,6 +268,7 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
 bridge.get().then((v) => {
   S = v;
   document.body.classList.toggle('mac', v.platform === 'darwin');
+  document.body.classList.toggle('glass', !!v.glass);
   build();
 });
 bridge.on((v) => {
@@ -280,7 +281,7 @@ bridge.on((v) => {
 function previewBridge() {
   let s = { style: 'aura', bg: 'art', glow: true, colorWords: true, chrome: true, offset: 0, visible: true, clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto', share: false, float: false };
   const subs = [];
-  const view = () => ({ ...s, ui: I18N.resolve(s.lang, navigator.language), locale: navigator.language, version: 'preview', platform: 'preview' });
+  const view = () => ({ ...s, ui: I18N.resolve(s.lang, navigator.language), locale: navigator.language, version: 'preview', platform: 'preview', glass: new URLSearchParams(location.search).has('glass') });
   return {
     get: async () => view(),
     set: (p) => { s = { ...s, ...p }; subs.forEach((f) => f(view())); },

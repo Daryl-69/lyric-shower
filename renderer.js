@@ -6,7 +6,7 @@ const el = {
   view: $('.lyrics-view'), lyrics: $('.lyrics'), dots: $('.dots'), note: $('.note'),
   title: $('.player .title'), artist: $('.player .artist'), bar: $('.bar i'), cur: $('.cur'), dur: $('.dur'),
   chip: $('.chip'), chipTitle: $('.chip b'), chipArtist: $('.chip span'), toast: $('.toast'),
-  ctlBar: $('.ctl-bar i'), date: $('.clock .date'), time: $('.clock .time'), dot: $('.dot'),
+  ctlBar: $('.ctl-bar i'), vol: $('.ctl-bar'), ctlArt: $('.ctl-art'), date: $('.clock .date'), time: $('.clock .time'), dot: $('.dot'),
 };
 
 let settings = { style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, clock: 'bold', clockColor: 'auto', fullscreen: false };
@@ -15,6 +15,7 @@ let track = null; // { key, lines, status }
 const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
 let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
 let asleep = false; // the website's preview can be held still (see the demo below)
+let lastProg = '';
 // The beat values change every frame, so they go on the few parts that read them: the backdrops, the cover,
 // the edge glow, the clock, the controls and the word being sung. On the page root they made the browser
 // restyle every word on the lyric sheet, every frame (and re-resolve each letter's glow animation).
@@ -108,6 +109,7 @@ function onNow(m) {
   clock.playing = m.playing;
   clock.lastPos = m.pos;
   clock.duration = m.duration || track.duration || 0; // Apple Music reports no length; LRCLIB's stands in
+  if (typeof m.vol === 'number' && performance.now() - volTouched > 1500) showVolume(m.vol); // not while being dragged
   body.classList.toggle('paused', !m.playing);
 }
 
@@ -348,7 +350,8 @@ function frame(ts) {
   if (clock.duration) {
     const s = Math.min(position(), clock.duration);
     el.bar.style.transform = `scaleX(${s / clock.duration})`;
-    el.ctlBar.style.transform = `scaleY(${s / clock.duration})`;
+    const prog = (s / clock.duration).toFixed(3); // the ring round the cover in the controls
+    if (prog !== lastProg) el.ctlArt.style.setProperty('--prog', (lastProg = prog));
     const cur = mmss(s), dur = mmss(clock.duration);
     if (el.cur.textContent !== cur) el.cur.textContent = cur; // rewriting the same text still costs a layout
     if (el.dur.textContent !== dur) el.dur.textContent = dur;
@@ -588,7 +591,7 @@ setInterval(tick, 1000);
 // The app reports the cursor about 20 times a second (clicks pass through us, so we can't rely on our own mouse events).
 let overHit = false, panelTimer, moveTimer;
 function pointerOver(target) {
-  const on = !!target?.closest?.('[data-hit]');
+  const on = volDrag || !!target?.closest?.('[data-hit]'); // a volume drag keeps the mouse even off the controls
   if (on === overHit) return;
   overHit = on;
   window.bridge?.send('interactive', on);
@@ -619,12 +622,50 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('.controls button, .panel button');
   if (!b) return;
   const seg = b.parentElement.dataset.key;
-  if (b.dataset.cmd) {
-    if (window.bridge) window.bridge.send('control', b.dataset.cmd);
-    else if (shareKey) fetch(`/control?k=${encodeURIComponent(shareKey)}&cmd=${b.dataset.cmd}`, { method: 'POST' }).catch(() => {});
-  } else if (seg) change({ [seg]: b.dataset.val });
+  if (b.dataset.cmd) control(b.dataset.cmd);
+  else if (seg) change({ [seg]: b.dataset.val });
   else if (b.dataset.toggle) change({ [b.dataset.toggle]: !settings[b.dataset.toggle] });
   else if (b.dataset.nudge) change({ offset: +b.dataset.nudge ? settings.offset + +b.dataset.nudge : 0 });
+});
+
+// Commands for the player: through the app, or from another device through the computer's sharing link.
+function control(cmd) {
+  if (window.bridge) window.bridge.send('control', cmd);
+  else if (shareKey) fetch(`/control?k=${encodeURIComponent(shareKey)}&cmd=${encodeURIComponent(cmd)}`, { method: 'POST' }).catch(() => {});
+}
+
+// ---------- Volume: the computer's speakers ----------
+// Drag or click the bar, scroll over it, or use the arrow keys when it has focus.
+let volume = 0, volTouched = 0, volDrag = false, volSent = 0, volTimer;
+function showVolume(v) {
+  volume = v;
+  body.classList.add('has-vol');
+  el.ctlBar.style.transform = `scaleY(${v})`;
+  el.vol.setAttribute('aria-valuenow', Math.round(v * 100));
+}
+function setVolume(v) {
+  showVolume(Math.round(clamp01(v) * 100) / 100);
+  volTouched = performance.now();
+  clearTimeout(volTimer);
+  const send = () => { volSent = performance.now(); control(`vol ${volume.toFixed(2)}`); };
+  if (performance.now() - volSent > 80) send(); // at most ~12 changes a second while dragging, and always the last one
+  else volTimer = setTimeout(send, 80);
+}
+const volAt = (e) => { const r = el.vol.getBoundingClientRect(); return 1 - (e.clientY - r.top) / r.height; };
+el.vol.addEventListener('pointerdown', (e) => {
+  volDrag = true;
+  el.vol.classList.add('dragging');
+  el.vol.setPointerCapture(e.pointerId);
+  setVolume(volAt(e));
+});
+el.vol.addEventListener('pointermove', (e) => volDrag && setVolume(volAt(e)));
+const endDrag = () => { volDrag = false; el.vol.classList.remove('dragging'); };
+el.vol.addEventListener('pointerup', endDrag);
+el.vol.addEventListener('pointercancel', endDrag);
+el.vol.addEventListener('wheel', (e) => { e.preventDefault(); setVolume(volume - Math.sign(e.deltaY) * 0.05); }, { passive: false });
+el.vol.addEventListener('keydown', (e) => {
+  const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+  if (d) { e.preventDefault(); setVolume(volume + d); }
 });
 
 // An original song for demos and the website, so they never show anyone else's lyrics.

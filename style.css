@@ -235,8 +235,9 @@ body.chrome:not([data-style="aura"]) .clock, body.chrome:not([data-style="aura"]
 }
 body.chrome:not([data-style="aura"]) .controls { opacity: .72; }
 body.chrome:not([data-style="aura"]) .controls:hover { opacity: 1; }
-.ctl-art { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; margin-bottom: 4px; background: linear-gradient(140deg, var(--a), var(--b)); transform: scale(calc(1 + var(--kick) * .12)); }
-.ctl-art img { width: 100%; height: 100%; object-fit: cover; }
+/* The cover, with the song's progress as a thin ring round it */
+.ctl-art { box-sizing: border-box; width: 32px; height: 32px; padding: 2px; border-radius: 50%; overflow: hidden; margin-bottom: 4px; background: linear-gradient(140deg, var(--a), var(--b)) content-box, conic-gradient(rgb(255 255 255 / .9) calc(var(--prog, 0) * 1turn), rgb(255 255 255 / .2) 0) border-box; transform: scale(calc(1 + var(--kick) * .12)); }
+.ctl-art img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 body.no-art .ctl-art img { display: none; }
 .controls button {
   display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
@@ -247,8 +248,15 @@ body.no-art .ctl-art img { display: none; }
 .controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .controls .i-play, .controls .tri { fill: currentColor; }
 body.paused .i-pause, body:not(.paused) .i-play { display: none; }
-.ctl-bar { width: 3px; height: 56px; margin: 6px 0 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / .2); }
-.ctl-bar i { display: block; width: 100%; height: 100%; background: #fff; transform-origin: bottom; transform: scaleY(0); }
+/* Volume: a thin bar to drag, click or scroll; the element is wider than the bar so it's easy to grab.
+   It shows once the computer has reported a volume. */
+.ctl-bar { position: relative; width: 24px; height: 60px; margin: 4px 0; cursor: pointer; touch-action: none; visibility: hidden; }
+body.has-vol .ctl-bar { visibility: inherit; }
+.ctl-bar::before, .ctl-bar i { position: absolute; left: 50%; bottom: 0; width: 4px; translate: -50% 0; border-radius: 2px; transition: width .2s; }
+.ctl-bar::before { content: ""; top: 0; background: rgb(255 255 255 / .22); }
+.ctl-bar i { height: 100%; background: #fff; transform-origin: bottom; transform: scaleY(0); }
+.ctl-bar:hover::before, .ctl-bar:hover i, .ctl-bar.dragging::before, .ctl-bar.dragging i { width: 7px; }
+.ctl-bar:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; border-radius: 6px; }
 button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
 
 /* ---------- Settings dot (bottom right) and its panel ---------- */

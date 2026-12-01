@@ -111,6 +111,9 @@ function startHelper() {
   player = { command: (cmd) => proc.stdin.writable && proc.stdin.write(`${cmd}\n`), stop: () => proc.kill() };
 }
 
+// What the helpers accept: play/pause and skips, or a volume from 0 to 1 ("vol 0.42").
+const playerCommand = (cmd) => ['toggle', 'next', 'prev'].includes(cmd) || /^vol (0(\.\d{1,3})?|1(\.0{1,3})?)$/.test(cmd);
+
 // Keep the latest song and cover for the studio and other devices, and pass every update on to them.
 let lastNowLine = null, lastArtLine = null;
 function remember(line) {
@@ -270,7 +273,7 @@ function startShare() {
     }
     if (url.pathname === '/control' && req.method === 'POST' && allowed) {
       const cmd = url.searchParams.get('cmd');
-      if (['toggle', 'next', 'prev'].includes(cmd)) player?.command(cmd);
+      if (playerCommand(cmd)) player?.command(cmd);
       return res.writeHead(204).end();
     }
     const file = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -316,14 +319,18 @@ async function openShare() {
 
 // Settings: a window of its own in the style of macOS System Settings (settings.html). It floats above the
 // overlay, so changes show live around it. On a Mac it gets the real traffic lights and sidebar vibrancy.
+// Glass: the system blurs whatever is behind the window (Windows 11's acrylic, a Mac's vibrancy) and the page draws
+// liquid-glass panes over it. Older Windows has no such material, so it keeps a solid background.
+const glassWindows = process.platform === 'darwin' || (process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621);
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   const mac = process.platform === 'darwin';
   settingsWin = new BrowserWindow({
     width: 780, height: 560, minWidth: 700, minHeight: 480, show: false, title: tr('settings'),
     frame: mac, titleBarStyle: mac ? 'hiddenInset' : undefined, trafficLightPosition: { x: 18, y: 18 },
-    vibrancy: mac ? 'sidebar' : undefined, visualEffectState: 'active',
-    backgroundColor: mac ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f2f2f2',
+    vibrancy: mac ? 'under-window' : undefined, visualEffectState: 'active',
+    backgroundMaterial: glassWindows && !mac ? 'acrylic' : undefined,
+    backgroundColor: glassWindows ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f2f2f2',
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'settings-preload.js') },
   });
   settingsWin.setAlwaysOnTop(onTop(), 'screen-saver'); // above the overlay when that's on top
@@ -441,14 +448,14 @@ else app.whenReady().then(() => {
   ipcMain.on('share', openShare);
   ipcMain.on('open-settings', openSettings);
   ipcMain.on('settings-act', settingsAction);
-  ipcMain.handle('settings-get', () => ({ ...view(), version: app.getVersion(), platform: process.platform }));
+  ipcMain.handle('settings-get', () => ({ ...view(), version: app.getVersion(), platform: process.platform, glass: glassWindows }));
   ipcMain.handle('now-playing', () => playing && { ...playing, art: playingArt });
   ipcMain.handle('artwork', (_e, meta) => artwork(meta).catch(() => null));
   ipcMain.handle('direct', (_e, req) => direct(req).catch((e) => ({ error: e.message })));
   ipcMain.handle('save-video', (_e, name, bytes) => saveVideo(name, bytes));
   ipcMain.on('reveal', () => savedVideo && shell.showItemInFolder(savedVideo));
   ipcMain.on('control', (_e, cmd) => {
-    if (['toggle', 'next', 'prev'].includes(cmd)) player?.command(cmd);
+    if (playerCommand(cmd)) player?.command(cmd);
   });
   applyMode();
   if (process.platform === 'darwin') {

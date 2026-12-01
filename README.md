@@ -40,7 +40,7 @@ The link includes a private key, so others on your network can't see or control 
 
 ## Settings
 
-Click the three small lines under the clock (or **Settings…** in the tray menu). Settings opens in its own window, in the style of macOS System Settings: a sidebar of categories, a search field that finds any option, and every change shows live on the lyrics behind it.
+Click the three small lines under the clock (or **Settings…** in the tray menu). Settings opens in its own window, in the style of macOS System Settings: a sidebar of categories, a search field that finds any option, and every change shows live on the lyrics behind it. On Windows 11 and Mac the window is see-through liquid glass; older Windows gets a solid one.
 
 ## Looks
 
@@ -59,7 +59,7 @@ Pick one in **Settings › Lyrics** (or from the tray menu):
 | **Pop** | Huge bold words spring in one by one, keywords in colour, a bar sweeping under the sung word. |
 | **Cover** | The album cover on the left; serif lines come into focus letter by letter on the right. |
 
-Everywhere, longer words and held notes get their own colour and the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left.
+Everywhere, longer words and held notes get their own colour and the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left (the cover with a ring showing how far into the song you are, previous, play/pause, next, and a volume slider for your speakers: drag it, click it, scroll over it or use the arrow keys).
 
 You can also choose:
 
@@ -98,7 +98,8 @@ On a Mac, Ctrl+Alt is Control+Option.
 
 ## Known limits
 
-- **Some players don't share the song position** (older versions of Apple Music for Windows). Lyric Shower then times songs itself from the moment each one starts. If you start it halfway through a song, nudge the timing with Ctrl+Alt+← / →; the next song lines up on its own.
+- **Apple Music for Windows reports the position in whole seconds.** Lyric Shower works out where in each second the song really is, so timing is within half a second from the start of a song and within a few hundredths after about half a minute.
+- **Some players don't share the song position at all** (older versions of Apple Music for Windows). Lyric Shower then times songs itself from the moment each one starts. If you start it halfway through a song, nudge the timing with Ctrl+Alt+← / →; the next song lines up on its own.
 - Lyrics show only for songs that [LRCLIB](https://lrclib.net) has with timings.
 - On a Mac, YouTube Music in a browser isn't visible, only Apple Music and Spotify. The Mac version hasn't been tested on a real Mac yet; please open an issue if something's off.
 - The overlay covers the main monitor only.
