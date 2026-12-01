@@ -33,7 +33,7 @@ new ResizeObserver(() => (frame.style.transform = `scale(${screen.clientWidth / 
 
 document.querySelectorAll('.tabs [data-look]').forEach((tab, _, all) => tab.addEventListener('click', () => {
   all.forEach((t) => t.setAttribute('aria-pressed', t === tab));
-  frame.src = `/index.html?sample&style=${tab.dataset.look}&art=/build/icon.png`;
+  frame.src = `/index.html?style=${tab.dataset.look}&art=/build/icon.png`;
 }));
 
 // ---------- Highlights: arrow buttons scroll one card ----------

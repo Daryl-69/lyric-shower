@@ -106,7 +106,7 @@ npm start                         # run from source
 npm test                          # lyric parsing, chorus finder and scene planner
 ```
 
-Open `index.html` through any local server (for example `python -m http.server`, then `http://localhost:8000/?style=constellation&t=33`) to preview the looks with a demo song. Add `&pause` to freeze it, `&bg=black`, or `&sample` for the app's own demo song (no network needed).
+Open `index.html` through any local server (for example `python -m http.server`, then `http://localhost:8000/?style=constellation&t=33`) to preview the looks with a demo song. The demo song is the app's own (no lyrics fetched); add `&real` to test real LRCLIB word timings instead. Add `&pause` to freeze it, or `&bg=black`.
 
 **Website:** `site/` is the page at lyric-shower.vercel.app; `vercel.json` serves it at `/` and points `/download/windows` and `/download/mac` at the current release. Deploy with `vercel deploy --prod`. After a new release, update the two download links in `vercel.json`.
 

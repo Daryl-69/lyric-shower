@@ -580,15 +580,17 @@ if (window.bridge) {
   root.classList.add('demo');
   const q = new URLSearchParams(location.search);
   applySettings({ style: q.get('style') || 'aura', bg: q.get('bg') || 'art', clock: q.get('clock') || 'bold', clockColor: q.get('color') || 'auto' });
-  audio.demoBpm = q.has('pause') ? 0 : 171; // Blinding Lights' tempo
-  const from = +(q.get('t') || (q.has('sample') ? 0 : 27)), started = performance.now();
+  audio.demoBpm = q.has('pause') ? 0 : 171; // a steady beat in place of real audio
+  // Plays Lyric Shower's own little song, looping, with no lyrics fetched (this page is public on the website).
+  // &real plays a well-known song from LRCLIB instead, to check real word timings while developing.
+  const real = q.has('real');
+  const from = +(q.get('t') || (real ? 27 : 0)), started = performance.now();
   if (q.get('art')) setArt(q.get('art'));
-  // &sample plays Lyric Shower's own little song (for the website), looping, with no lyrics fetched.
-  const song = q.has('sample') ? { title: SAMPLE.title, artist: SAMPLE.artist, album: 'Demo', duration: SAMPLE.rec.duration }
-    : { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200 };
+  const song = real ? { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200 }
+    : { title: SAMPLE.title, artist: SAMPLE.artist, album: 'Demo', duration: SAMPLE.rec.duration };
   setInterval(() => {
     const t = q.has('pause') ? from : from + (performance.now() - started) / 1000;
-    onNow({ ...song, playing: !q.has('pause'), pos: q.has('sample') ? t % song.duration : t });
+    onNow({ ...song, playing: !q.has('pause'), pos: real ? t : t % song.duration });
   }, 250);
 }
 requestAnimationFrame(frame);

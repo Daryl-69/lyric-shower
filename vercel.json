@@ -4,22 +4,10 @@
   "installCommand": "echo static site: nothing to install",
   "buildCommand": null,
   "outputDirectory": ".",
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/site/index.html"
-    }
-  ],
-  "redirects": [
-    {
-      "source": "/download/windows",
-      "destination": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.0.0/Lyric-Shower-Setup-1.0.0.exe",
-      "permanent": false
-    },
-    {
-      "source": "/download/mac",
-      "destination": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.0.0/Lyric-Shower-1.0.0-universal.dmg",
-      "permanent": false
-    }
+  "routes": [
+    { "src": "/download/windows", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.0.0/Lyric-Shower-Setup-1.0.0.exe" } },
+    { "src": "/download/mac", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.0.0/Lyric-Shower-1.0.0-universal.dmg" } },
+    { "src": "/", "dest": "/site/index.html" },
+    { "handle": "filesystem" }
   ]
 }
