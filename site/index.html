@@ -12,37 +12,119 @@
   <link rel="icon" href="/build/icon.png">
   <link rel="apple-touch-icon" href="/build/icon.png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/site/site.css">
+  <link rel="stylesheet" href="/site/site.css?v=3">
 </head>
 <body>
-  <!-- ---------- Hero: a dusk sky, and a headline that lights up like the app does ---------- -->
-  <header class="hero">
-    <div class="sky" aria-hidden="true">
-      <i class="stars"></i>
-      <i class="glow"></i>
-      <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i><i class="cloud c5"></i>
+  <!-- ---------- The story: a pinned stage that plays as you scroll (without JS or with reduced motion, it lies flat) ---------- -->
+  <header class="story" id="top">
+    <div class="stage">
+      <div class="sky" aria-hidden="true">
+        <i class="stars"></i>
+        <i class="glow"></i>
+        <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i><i class="cloud c5"></i>
+      </div>
+
+      <nav class="top">
+        <a class="brand" href="#top"><img src="/build/icon.png" alt="" width="28" height="28"><span>Lyric Shower</span></a>
+        <a class="news" href="#looks"><b>New</b> Pop and Cover looks <span aria-hidden="true">·</span> <span class="news-more">Drawn for any screen</span></a>
+      </nav>
+
+      <!-- 1. The opening: the headline sings, then asks which computer -->
+      <div class="copy c-open">
+        <h1 class="headline">
+          <span class="bold">Lyrics that light up</span>
+          <span class="serif"><i>word</i> <i>by</i> <i>word.</i></span>
+        </h1>
+        <p class="hero-lede" data-for-all>Lyric Shower types out the lyrics of whatever you're playing, in time with the singer. Free for your PC or Mac.</p>
+        <p class="hero-lede" data-for-mac hidden>Lyric Shower types out the lyrics of whatever you're playing, in time with the singer. Free for your Mac.</p>
+        <p class="hero-lede" data-for-windows hidden>Lyric Shower types out the lyrics of whatever you're playing, in time with the singer. Free for your PC.</p>
+        <div class="pick" role="group" aria-label="Choose your computer">
+          <button class="glass" type="button" data-pick="windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.2 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.6h7.4V20L3 18.9zM11.4 12.6H21v8.9l-9.6-1.4z"/></svg>Windows</button>
+          <button class="glass" type="button" data-pick="mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.7c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>Mac</button>
+        </div>
+        <div class="picked" hidden>
+          <a class="glass solid" href="/download/windows" data-picked-link>Download for Windows</a>
+          <button class="glass" type="button" data-unpick>Other computer</button>
+        </div>
+        <p class="hero-fine">Free. No account, no ads, no tracking.</p>
+      </div>
+
+      <!-- 2. Lyrics fly together into a laptop -->
+      <div class="fly" aria-hidden="true">
+        <span>Turn</span><span class="kw k1">lights</span><span>city</span><span class="serif">hum</span><span class="kw k2">glowing</span><span>glass</span><span class="serif">silver</span>
+        <span class="kw k3">letters</span><span>night</span><span class="serif">singing</span><span class="kw k1">colour</span><span>beat</span><span class="kw k2 serif">afterglow</span><span class="kw k3">fireflies</span>
+      </div>
+      <div class="copy c-sides" aria-hidden="true">
+        <p class="side l">Made for<br>your desktop.</p>
+        <p class="side r">Tuned to<br>the singer.</p>
+      </div>
+      <div class="device" aria-hidden="true">
+        <div class="d-lid">
+          <div class="d-screen">
+            <div class="d-sky"></div>
+            <p class="d-mark">Lyric Shower</p>
+            <iframe title="Lyric Shower playing a song" data-src="/index.html?style=aura&amp;art=/build/icon.png" inert tabindex="-1"></iframe>
+          </div>
+        </div>
+        <div class="d-base"></div>
+      </div>
+
+      <!-- 3. The laptop, with what it does and the download -->
+      <div class="copy c-laptop">
+        <div class="side l"><p class="big">Floats over<br>everything.</p><p class="small">Clicks go straight through to whatever's underneath.</p></div>
+        <div class="side r downloads" data-downloads>
+          <a class="glass solid" href="/download/windows" data-os="windows">Download for Windows</a>
+          <a class="glass" href="/download/mac" data-os="mac">Download for Mac</a>
+          <p class="small">Free · Version 1.0.0</p>
+        </div>
+      </div>
+
+      <!-- 4. Inside the screen: a ring of windows, one per look -->
+      <section class="inside" aria-label="Twelve ways to see your lyrics">
+        <div class="in-sky" aria-hidden="true"><i class="dusk"></i><i class="sunset"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
+        <p class="in-hint">Keep scrolling to turn through the looks</p>
+        <div class="ring">
+          <figure class="win"><img src="/site/img/looks/aura.webp" alt="The Aura look" width="960" height="600" loading="lazy"><figcaption><b>Aura</b><span>The whole screen takes the album's colours, and the lyrics scroll beside the cover.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/lens.webp" alt="The Lens look" width="960" height="600" loading="lazy"><figcaption><b>Lens</b><span>One line at a time, each letter coming into focus as it's sung.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/kinetic.webp" alt="The Kinetic look" width="960" height="600" loading="lazy"><figcaption><b>Kinetic</b><span>Huge bold words that spring up with a motion streak.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/stars.webp" alt="The Stars look" width="960" height="600" loading="lazy"><figcaption><b>Stars</b><span>Every line traced as a constellation, star by star.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/messages.webp" alt="The Messages look" width="960" height="600" loading="lazy"><figcaption><b>Messages</b><span>Lyrics arrive as chat bubbles under the clock.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/karaoke.webp" alt="The Karaoke look" width="960" height="600" loading="lazy"><figcaption><b>Karaoke</b><span>Big lines that fill with colour, word by word.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/captions.webp" alt="The Captions look" width="960" height="600" loading="lazy"><figcaption><b>Captions</b><span>Two or three huge words at a time, the sung one in a colour block.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/terminal.webp" alt="The Terminal look" width="960" height="600" loading="lazy"><figcaption><b>Terminal</b><span>Lines type out on a glowing command line.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/pop.webp" alt="The Pop look" width="960" height="600" loading="lazy"><figcaption><b>Pop</b><span>Stacked bold words, with a bar under the one being sung.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/cover.webp" alt="The Cover look" width="960" height="600" loading="lazy"><figcaption><b>Cover</b><span>The album cover, beside lines coming into focus.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/clock.webp" alt="The dripping clock style" width="960" height="600" loading="lazy"><figcaption><b>Twelve clocks</b><span>From liquid glass and flip cards to one that drips.</span></figcaption></figure>
+          <figure class="win"><img src="/site/img/looks/glow.webp" alt="Lyrics on a plain black background" width="960" height="600" loading="lazy"><figcaption><b>Any background</b><span>The album cover, plain black, or your own desktop behind.</span></figcaption></figure>
+        </div>
+        <div class="in-cap" aria-live="polite"><span class="n"></span><b></b><span class="t"></span></div>
+      </section>
+
+      <div class="cue" aria-hidden="true"><span>Scroll</span><i></i></div>
     </div>
-    <nav class="top">
-      <a class="brand" href="#get"><img src="/build/icon.png" alt="" width="28" height="28"><span>Lyric Shower</span></a>
-      <a class="news" href="#looks"><b>New</b> Pop and Cover looks <span aria-hidden="true">·</span> <span class="news-more">Drawn for any screen</span></a>
-    </nav>
-    <h1 class="headline">
-      <span class="bold">Lyrics that light up</span>
-      <span class="serif"><i>word</i> <i>by</i> <i>word.</i></span>
-    </h1>
-    <a class="choose" href="#get">Get it for your computer</a>
   </header>
+
+  <!-- Floating controls once the story starts -->
+  <div class="float-ui">
+    <a class="fab" href="#top" aria-label="Back to the top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+    <div class="menu">
+      <button class="glass menu-btn" type="button" aria-expanded="false" aria-controls="menu-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>Menu</button>
+      <nav class="menu-list" id="menu-list" aria-label="Sections">
+        <a href="#get">Download</a><a href="#looks">Highlights</a><a href="#everything">Everything it does</a><a href="#questions">Questions</a>
+      </nav>
+    </div>
+  </div>
 
   <main>
     <!-- ---------- Meet: the app, the downloads, and the real thing running in a laptop ---------- -->
-    <section class="meet" id="get">
+    <section class="meet" id="get" data-io>
       <div class="rings" aria-hidden="true"></div>
       <div class="meet-copy">
-        <p class="app-id"><img src="/build/icon.png" alt="" width="40" height="40"><b>Lyric Shower</b><span class="ver">v1.0.0</span></p>
-        <h2 class="name">Lyric Shower</h2>
-        <p class="sub"><b>Every song, word by word,</b> on your Windows PC or Mac.</p>
-        <p class="lede">It sees what you're playing in Apple Music, Spotify or YouTube Music, finds the lyrics, and types them out over your desktop in time with the singer. Clicks go straight through to whatever's underneath.</p>
-        <div class="downloads" data-downloads>
+        <p class="app-id part" style="--k:0"><img src="/build/icon.png" alt="" width="40" height="40"><b>Lyric Shower</b><span class="ver">v1.0.0</span></p>
+        <h2 class="name part" style="--k:1">Lyric Shower</h2>
+        <p class="sub part" style="--k:2"><b>Every song, word by word,</b> on your Windows PC or Mac.</p>
+        <p class="lede part" style="--k:3">It sees what you're playing in Apple Music, Spotify or YouTube Music, finds the lyrics, and types them out over your desktop in time with the singer. Clicks go straight through to whatever's underneath.</p>
+        <div class="downloads part" style="--k:4" data-downloads>
           <a class="btn dark" href="/download/windows" data-os="windows">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.2 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.6h7.4V20L3 18.9zM11.4 12.6H21v8.9l-9.6-1.4z"/></svg>
             Download for Windows
@@ -52,11 +134,11 @@
             Download for Mac
           </a>
         </div>
-        <p class="fine">Free. No account, no ads, no tracking.</p>
+        <p class="fine part" style="--k:5">Free. No account, no ads, no tracking.</p>
         <p class="fine mobile-note" hidden>On an iPad or phone? Lyric Shower runs on your computer and shows its lyrics here too: install it there, then choose <b>Show on another device</b>. <button class="share" type="button" hidden>Send this page to my computer</button></p>
       </div>
 
-      <figure class="laptop" aria-label="Lyric Shower running, live">
+      <figure class="laptop part device-part" style="--k:1" aria-label="Lyric Shower running, live">
         <div class="lid">
           <div class="screen">
             <iframe title="Lyric Shower playing a song, live" src="/index.html?style=aura&amp;art=/build/icon.png" loading="lazy" inert></iframe>
@@ -74,22 +156,22 @@
     </section>
 
     <!-- ---------- Good to know ---------- -->
-    <section class="facts" aria-labelledby="facts-h">
-      <h2 id="facts-h" class="title center">Good to know.</h2>
+    <section class="facts" aria-labelledby="facts-h" data-io>
+      <h2 id="facts-h" class="title center part">Good to know.</h2>
       <ul>
-        <li>
+        <li class="part" style="--k:1">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg>
           <p><b>Windows and Mac.</b> Windows 10 or 11, and any Mac with macOS 12 or later, Apple silicon or Intel.</p>
         </li>
-        <li>
+        <li class="part" style="--k:2">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
           <p><b>iPad and phone too.</b> Scan a code and your tablet shows the same lyrics, over your Wi-Fi.</p>
         </li>
-        <li>
+        <li class="part" style="--k:3">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
           <p><b>Free.</b> No trial, no subscription, nothing to unlock.</p>
         </li>
-        <li>
+        <li class="part" style="--k:4">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></svg>
           <p><b>Private.</b> No account. Your music is only listened to on your computer.</p>
         </li>
@@ -97,15 +179,15 @@
     </section>
 
     <!-- ---------- The highlights: a sideways row of cards ---------- -->
-    <section class="highlights" id="looks" aria-labelledby="hl-h">
-      <div class="hl-head">
+    <section class="highlights" id="looks" aria-labelledby="hl-h" data-io>
+      <div class="hl-head part">
         <h2 id="hl-h" class="title">The highlights.</h2>
         <div class="arrows">
           <button type="button" data-scroll="-1" aria-label="Previous highlight">←</button>
           <button type="button" data-scroll="1" aria-label="Next highlight">→</button>
         </div>
       </div>
-      <div class="cards" tabindex="0" aria-label="Highlights">
+      <div class="cards part slide-part" style="--k:1" tabindex="0" aria-label="Highlights">
         <article class="card">
           <div class="art art-words" aria-hidden="true"><p><span>Every</span> <span>line</span> <span class="kw">glows</span> <span>as</span> <span>it's</span> <span class="kw2">sung</span></p></div>
           <h3>Word by word</h3>
@@ -144,10 +226,10 @@
     </section>
 
     <!-- ---------- Everything it does ---------- -->
-    <section class="all" aria-labelledby="all-h">
-      <h2 id="all-h" class="title">Everything Lyric Shower does.</h2>
+    <section class="all" id="everything" aria-labelledby="all-h" data-io>
+      <h2 id="all-h" class="title part">Everything Lyric Shower does.</h2>
       <div class="cols">
-        <div>
+        <div class="part" style="--k:1">
           <h3 class="col-h">Lyrics</h3>
           <dl>
             <dt>Finds the song by itself</dt><dd>Apple Music, Spotify and YouTube Music, nothing to set up.</dd>
@@ -156,7 +238,7 @@
             <dt>Timing nudges</dt><dd>A song a little early or late? Shift it a quarter second at a time.</dd>
           </dl>
         </div>
-        <div>
+        <div class="part" style="--k:2">
           <h3 class="col-h">Looks</h3>
           <dl>
             <dt>Ten looks</dt><dd>Aura, Lens, Kinetic, Stars, Messages, Karaoke, Captions, Terminal, Pop and Cover.</dd>
@@ -165,7 +247,7 @@
             <dt>Clocks</dt><dd>Twelve styles and eleven colours, lock-screen style.</dd>
           </dl>
         </div>
-        <div>
+        <div class="part" style="--k:3">
           <h3 class="col-h">Anywhere</h3>
           <dl>
             <dt>Windows and Mac</dt><dd>A see-through overlay that never gets in your way.</dd>
@@ -178,9 +260,9 @@
     </section>
 
     <!-- ---------- Questions ---------- -->
-    <section class="faq" id="questions" aria-labelledby="faq-h">
-      <h2 id="faq-h" class="title center">Questions &amp; answers.</h2>
-      <div class="qa">
+    <section class="faq" id="questions" aria-labelledby="faq-h" data-io>
+      <h2 id="faq-h" class="title center part">Questions &amp; answers.</h2>
+      <div class="qa part" style="--k:1">
         <details>
           <summary>Which music apps does it work with?</summary>
           <p>On Windows: Apple Music, Spotify, YouTube Music in Chrome or Edge, and any app that shows up in the Windows volume flyout. On a Mac: Apple Music and Spotify.</p>
@@ -209,8 +291,8 @@
     </section>
 
     <!-- ---------- Get it ---------- -->
-    <section class="get" aria-labelledby="get-h">
-      <div class="get-card">
+    <section class="get" aria-labelledby="get-h" data-io>
+      <div class="get-card part device-part">
         <img src="/build/icon.png" alt="" width="88" height="88">
         <h2 id="get-h">Every song, word by word.</h2>
         <p>Free for Windows and Mac. Your iPad and phone come along.</p>
@@ -238,6 +320,6 @@
     <p>© 2026 Lyric Shower.</p>
   </footer>
 
-  <script src="/site/site.js"></script>
+  <script src="/site/site.js?v=3"></script>
 </body>
 </html>
