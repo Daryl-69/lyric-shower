@@ -31,13 +31,28 @@ def emit(obj):
         raise SystemExit(0)
 
 
+def image_type(buf, reported):
+    """Apple Music reports "image/jpeg,image/jpe,image/jpg"; a comma ends the type in a data: URL and the cover
+    never loads. So the bytes decide, and the reported type is only a last resort."""
+    if buf[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if buf[:4] == b"\x89PNG":
+        return "image/png"
+    if buf[:4] == b"GIF8":
+        return "image/gif"
+    if buf[:4] == b"RIFF" and buf[8:12] == b"WEBP":
+        return "image/webp"
+    first = (reported or "").split(",")[0].strip()
+    return first if first.startswith("image/") else "image/jpeg"
+
+
 async def read_art(ref):
     stream = await ref.open_read_async()
     reader = DataReader(stream)
     await reader.load_async(stream.size)
     buf = bytearray(stream.size)
     reader.read_bytes(buf)
-    return f"data:{stream.content_type or 'image/jpeg'};base64,{base64.b64encode(buf).decode()}"
+    return f"data:{image_type(buf, stream.content_type)};base64,{base64.b64encode(buf).decode()}"
 
 
 def is_playing(s):
@@ -87,7 +102,7 @@ async def main():
     mgr = await Manager.request_async()
     commands = asyncio.Queue()
     threading.Thread(target=read_commands, args=(asyncio.get_running_loop(), commands), daemon=True).start()
-    key, art_seen, watch, first_poll, polls = None, None, None, True, 0
+    key, art_seen, watch, first_poll, song_polls = None, None, None, True, 0
     while True:
         try:
             while not commands.empty():
@@ -113,13 +128,14 @@ async def main():
                 if (p.title, p.artist) != key:
                     # A song already playing when we start was joined midway: our own timing can't know where.
                     joined_midway = first_poll and playing
-                    key, art_seen, watch = (p.title, p.artist), None, Stopwatch(playing)
+                    key, art_seen, watch, song_polls = (p.title, p.artist), None, Stopwatch(playing), 0
                     emit({"art": None})
                 watch.run(playing)
                 estimated = not duration and not t.position
                 if estimated:
                     pos = watch.read()
-                if p.thumbnail and (art_seen is None or polls % 8 == 0):  # every 2 s, and as soon as one exists
+                # As soon as one exists, every 2 s for a song's first 10 s (when placeholders get replaced), then every 10 s.
+                if p.thumbnail and (art_seen is None or song_polls % (8 if song_polls < 40 else 40) == 0):
                     try:
                         art = await read_art(p.thumbnail)
                         if art != art_seen:
@@ -137,7 +153,7 @@ async def main():
         except Exception as e:  # a session can vanish mid-read when an app closes
             print(f"media session read failed: {e}", file=sys.stderr, flush=True)
         first_poll = False
-        polls += 1
+        song_polls += 1
         await asyncio.sleep(0.25)
 
 

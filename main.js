@@ -22,7 +22,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'lyric-shower'));
 const settingsFile = path.join(app.getPath('userData'), 'settings.json');
 let settings = {
   style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, visible: true,
-  clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto',
+  clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto', float: false,
 };
 try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''));
@@ -39,7 +39,7 @@ const SETTABLE = {
   colorWords: (v) => typeof v === 'boolean', chrome: (v) => typeof v === 'boolean',
   offset: (v) => Number.isFinite(v) && Math.abs(v) <= 30,
   clock: (v) => v in CLOCKS, clockColor: (v) => CLOCK_COLORS.includes(v), fullscreen: (v) => typeof v === 'boolean',
-  visible: (v) => typeof v === 'boolean', lang: (v) => v === 'auto' || v in I18N.LANGS,
+  visible: (v) => typeof v === 'boolean', lang: (v) => v === 'auto' || v in I18N.LANGS, float: (v) => typeof v === 'boolean',
 };
 
 let win, tray, player, studio, shareWin, settingsWin, quitting = false;
@@ -59,7 +59,7 @@ function sendSettings() {
 function update(patch) {
   if (patch.fullscreen) patch.visible = true;
   if (patch.visible === false) patch.fullscreen = false;
-  const modeChanged = 'fullscreen' in patch && patch.fullscreen !== settings.fullscreen;
+  const modeChanged = ['fullscreen', 'float'].some((k) => k in patch && patch[k] !== settings[k]);
   settings = { ...settings, ...patch };
   settings.offset = Math.round(settings.offset * 100) / 100;
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
@@ -68,14 +68,18 @@ function update(patch) {
   if (modeChanged) applyMode();
   if (!settings.visible || studioOpen()) win.hide();
   else if (settings.fullscreen) { win.show(); win.focus(); }
-  else win.showInactive();
+  else if (!win.isVisible()) win.showInactive(); // showing again would lift it above the app in use
   buildMenu();
 }
 
 // Overlay: clicks fall through to the desktop except over the controls. Full screen: a normal window that takes the mouse and keys.
+// On top of other apps only in full screen or when set to float; otherwise it sits on the desktop like a widget
+// and the apps in use cover it. Settings and the sharing window follow, so they're never stuck under it.
+const onTop = () => settings.fullscreen || settings.float;
 function applyMode() {
   win.setFocusable(settings.fullscreen);
   win.setIgnoreMouseEvents(!settings.fullscreen);
+  for (const w of [win, settingsWin, shareWin]) if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop(), 'screen-saver');
 }
 
 // What's playing: Apple scripting on a Mac (now-mac.js); on Windows a small helper reading the media session
@@ -306,7 +310,7 @@ async function openShare() {
   shareWin = new BrowserWindow({
     width: 440, height: 640, resizable: false, title: tr('s_window'), backgroundColor: '#0c0a10', autoHideMenuBar: true,
   });
-  shareWin.setAlwaysOnTop(true, 'screen-saver'); // above the overlay
+  shareWin.setAlwaysOnTop(onTop(), 'screen-saver'); // above the overlay when that's on top
   shareWin.loadFile('share.html', { query: { url, qr, lang: ui() } });
 }
 
@@ -322,7 +326,7 @@ function openSettings() {
     backgroundColor: mac ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f2f2f2',
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'settings-preload.js') },
   });
-  settingsWin.setAlwaysOnTop(true, 'screen-saver'); // above the overlay
+  settingsWin.setAlwaysOnTop(onTop(), 'screen-saver'); // above the overlay when that's on top
   settingsWin.loadFile('settings.html');
   settingsWin.once('ready-to-show', () => settingsWin.show());
 }
@@ -368,6 +372,7 @@ function buildMenu() {
     { type: 'separator' },
     { label: tr('visible'), type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
     { label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
+    { label: tr('float'), type: 'checkbox', checked: settings.float, click: () => update({ float: !settings.float }) },
     { label: tr('m_video'), accelerator: 'Ctrl+Alt+V', click: openStudio },
     { label: tr('m_shareOpen'), click: openShare },
     { label: tr('m_shareOn'), type: 'checkbox', checked: !!settings.share, click: () => (settings.share ? (update({ share: false }), stopShare()) : openShare()) },
@@ -445,7 +450,7 @@ else app.whenReady().then(() => {
   ipcMain.on('control', (_e, cmd) => {
     if (['toggle', 'next', 'prev'].includes(cmd)) player?.command(cmd);
   });
-  win.setAlwaysOnTop(true, 'screen-saver');
+  applyMode();
   if (process.platform === 'darwin') {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); // follow the user across Spaces and full-screen apps
     app.dock?.hide(); // a menu-bar app: the tray icon is its home

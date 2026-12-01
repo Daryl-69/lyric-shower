@@ -43,6 +43,7 @@ const PAGES = [
     { rows: [
       { type: 'toggle', key: 'visible', title: 'visible', sub: 'visibleSub', kbd: 'L' },
       { type: 'toggle', key: 'fullscreen', title: 'fullscreen', sub: 'fullscreenSub', kbd: 'F' },
+      { type: 'toggle', key: 'float', title: 'float', sub: 'floatSub' },
     ] },
   ] },
   { id: 'language', title: 'p_language', color: '#32ade6', sections: [
@@ -277,7 +278,7 @@ bridge.on((v) => {
 
 // Outside the app (design previews in a browser) the window keeps its own settings in memory.
 function previewBridge() {
-  let s = { style: 'aura', bg: 'art', glow: true, colorWords: true, chrome: true, offset: 0, visible: true, clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto', share: false };
+  let s = { style: 'aura', bg: 'art', glow: true, colorWords: true, chrome: true, offset: 0, visible: true, clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto', share: false, float: false };
   const subs = [];
   const view = () => ({ ...s, ui: I18N.resolve(s.lang, navigator.language), locale: navigator.language, version: 'preview', platform: 'preview' });
   return {

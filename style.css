@@ -252,11 +252,15 @@ body.paused .i-pause, body:not(.paused) .i-play { display: none; }
 button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
 
 /* ---------- Settings dot (bottom right) and its panel ---------- */
+/* Three short lines, 12 px wide; the button around them is a little larger so it's easy to hit. */
 .dot {
-  position: absolute; left: 50%; top: calc(var(--clock-bottom) + 8px); translate: -50% 0; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--soft); opacity: .6;
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--a) 22%, transparent), 0 0 calc(10px + var(--energy) * 16px) var(--a);
+  position: absolute; left: 50%; top: calc(var(--clock-bottom) + 4px); translate: -50% 0; width: 22px; height: 18px; padding: 0; border: 0;
+  background: none; opacity: .6; filter: drop-shadow(0 0 calc(3px + var(--energy) * 6px) var(--a));
   transition: opacity .25s, transform .35s cubic-bezier(.34, 1.56, .64, 1);
+}
+.dot::before {
+  content: ""; position: absolute; left: 5px; right: 5px; top: 4px; height: 2px; border-radius: 1px;
+  background: var(--soft); box-shadow: 0 4px 0 var(--soft), 0 8px 0 var(--soft);
 }
 .dot:hover, body.panel-open .dot { opacity: 1; transform: scale(1.3); }
 .panel {
