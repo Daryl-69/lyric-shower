@@ -1,10 +1,11 @@
-const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, nativeImage, session, desktopCapturer, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, nativeImage, session, desktopCapturer, ipcMain, shell, nativeTheme } = require('electron');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const http = require('http');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
+const I18N = require('./i18n');
 
 const STYLES = {
   aura: 'Aura', lens: 'Lens', kinetic: 'Kinetic', constellation: 'Stars', messages: 'Messages',
@@ -21,7 +22,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'lyric-shower'));
 const settingsFile = path.join(app.getPath('userData'), 'settings.json');
 let settings = {
   style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, visible: true,
-  clock: 'bold', clockColor: 'auto', fullscreen: false,
+  clock: 'bold', clockColor: 'auto', fullscreen: false, lang: 'auto',
 };
 try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''));
@@ -38,12 +39,22 @@ const SETTABLE = {
   colorWords: (v) => typeof v === 'boolean', chrome: (v) => typeof v === 'boolean',
   offset: (v) => Number.isFinite(v) && Math.abs(v) <= 30,
   clock: (v) => v in CLOCKS, clockColor: (v) => CLOCK_COLORS.includes(v), fullscreen: (v) => typeof v === 'boolean',
+  visible: (v) => typeof v === 'boolean', lang: (v) => v === 'auto' || v in I18N.LANGS,
 };
 
-let win, tray, player, studio, shareWin, quitting = false;
+let win, tray, player, studio, shareWin, settingsWin, quitting = false;
 let playing = null, playingArt = null, savedVideo = null; // what the helper last reported, for the studio
 const studioOpen = () => studio && !studio.isDestroyed();
 const send = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v);
+// The interface language: the one picked in Settings, or the computer's when we speak it.
+const ui = () => I18N.resolve(settings.lang, app.getLocale());
+const tr = (key, vars) => I18N.t(ui(), key, vars);
+// What the pages are told: the saved settings plus the language to show them in.
+const view = () => ({ ...settings, ui: ui(), locale: app.getLocale() });
+function sendSettings() {
+  send('settings', view());
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', view());
+}
 
 function update(patch) {
   if (patch.fullscreen) patch.visible = true;
@@ -53,7 +64,7 @@ function update(patch) {
   settings.offset = Math.round(settings.offset * 100) / 100;
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
   fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, fullscreen: false }));
-  send('settings', settings);
+  sendSettings();
   if (modeChanged) applyMode();
   if (!settings.visible || studioOpen()) win.hide();
   else if (settings.fullscreen) { win.show(); win.focus(); }
@@ -74,7 +85,7 @@ function startHelper() {
     send('now', line);
     remember(line);
   };
-  const fail = (why) => !quitting && onLine(JSON.stringify({ error: `Can't read what's playing: ${why}.` }));
+  const fail = (why) => !quitting && onLine(JSON.stringify({ error: tr('e_cantRead', { why }) }));
   if (process.platform === 'darwin') {
     player = require('./now-mac').startMacHelper(onLine, fail);
     return;
@@ -90,9 +101,9 @@ function startHelper() {
   });
   proc.stderr.on('data', (d) => console.error(String(d).trim()));
   proc.on('error', (e) => fail(e.code !== 'ENOENT' ? e.message
-    : app.isPackaged ? 'its helper is missing, so reinstall Lyric Shower'
+    : app.isPackaged ? tr('e_reinstall')
     : 'Python was not found. Install Python 3, then run: pip install -r requirements.txt'));
-  proc.on('exit', (code) => code !== null && fail(`the helper stopped (code ${code})`));
+  proc.on('exit', (code) => code !== null && fail(tr('e_stopped', { code })));
   player = { command: (cmd) => proc.stdin.writable && proc.stdin.write(`${cmd}\n`), stop: () => proc.kill() };
 }
 
@@ -128,15 +139,30 @@ function openStudio() {
   });
 }
 
-// A large cover from Apple's public catalogue search (the one Windows shares is ~300 px). Only the song's title and artist are sent.
-async function artwork({ title, artist } = {}) {
+// A large cover from Apple's public catalogue search (the one Windows shares is ~300 px, and browsers or Apple Music
+// sometimes share an icon or a black square). Only the song's title and artist are sent; each song is asked once.
+const covers = new Map();
+function artwork(meta = {}) {
+  const key = `${meta.title}\u0000${meta.artist}`;
+  if (!covers.has(key)) {
+    if (covers.size > 30) covers.delete(covers.keys().next().value);
+    covers.set(key, findCover(meta).catch(() => null));
+  }
+  return covers.get(key);
+}
+async function findCover({ title, artist } = {}) {
   if (typeof title !== 'string' || typeof artist !== 'string') return null;
   const q = new URLSearchParams({ term: `${artist} ${title}`.slice(0, 200), media: 'music', entity: 'song', limit: '5' });
   const res = await fetch(`https://itunes.apple.com/search?${q}`, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) return null;
   const { results = [] } = await res.json();
   const norm = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const hit = results.find((r) => norm(r.trackName).startsWith(norm(title).slice(0, 12))) || results[0];
+  // Only a real match: same title, and the same (first) artist. A wrong cover is worse than none.
+  const t = norm(title), a = norm(artist.split(/,|&| x | feat\.? | ft\.? /i)[0]);
+  const hit = results.find((r) => {
+    const rt = norm(r.trackName), ra = norm(r.artistName);
+    return (rt.startsWith(t) || t.startsWith(rt)) && rt.length > 0 && (ra.includes(a) || a.includes(ra));
+  });
   if (!hit || !hit.artworkUrl100) return null;
   const img = await fetch(hit.artworkUrl100.replace('100x100bb', '1200x1200bb'), { signal: AbortSignal.timeout(8000) });
   if (!img.ok) return null;
@@ -278,10 +304,39 @@ async function openShare() {
   const qr = await require('qrcode').toDataURL(url, { margin: 1, width: 360 });
   if (shareWin && !shareWin.isDestroyed()) shareWin.close();
   shareWin = new BrowserWindow({
-    width: 440, height: 640, resizable: false, title: 'Show on another device', backgroundColor: '#0c0a10', autoHideMenuBar: true,
+    width: 440, height: 640, resizable: false, title: tr('s_window'), backgroundColor: '#0c0a10', autoHideMenuBar: true,
   });
   shareWin.setAlwaysOnTop(true, 'screen-saver'); // above the overlay
-  shareWin.loadFile('share.html', { query: { url, qr } });
+  shareWin.loadFile('share.html', { query: { url, qr, lang: ui() } });
+}
+
+// Settings: a window of its own in the style of macOS System Settings (settings.html). It floats above the
+// overlay, so changes show live around it. On a Mac it gets the real traffic lights and sidebar vibrancy.
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+  const mac = process.platform === 'darwin';
+  settingsWin = new BrowserWindow({
+    width: 780, height: 560, minWidth: 700, minHeight: 480, show: false, title: tr('settings'),
+    frame: mac, titleBarStyle: mac ? 'hiddenInset' : undefined, trafficLightPosition: { x: 18, y: 18 },
+    vibrancy: mac ? 'sidebar' : undefined, visualEffectState: 'active',
+    backgroundColor: mac ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f2f2f2',
+    autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'settings-preload.js') },
+  });
+  settingsWin.setAlwaysOnTop(true, 'screen-saver'); // above the overlay
+  settingsWin.loadFile('settings.html');
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+}
+
+function settingsAction(e, name) {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (name === 'close') w?.close();
+  else if (name === 'minimize') w?.minimize();
+  else if (name === 'zoom') w?.isMaximized() ? w.unmaximize() : w?.maximize();
+  else if (name === 'studio') openStudio();
+  else if (name === 'share') openShare();
+  else if (name === 'share-off') { update({ share: false }); stopShare(); }
+  else if (name === 'website') shell.openExternal('https://lyric-shower.vercel.app');
+  else if (name === 'quit') app.quit();
 }
 
 // Saves a finished video to Videos\Lyric Shower, never overwriting an earlier one.
@@ -309,32 +364,34 @@ function trayIcon() {
 
 function buildMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show lyrics', type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
-    { label: 'Full screen', type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
-    { label: 'Make a lyric video…', accelerator: 'Ctrl+Alt+V', click: openStudio },
-    { label: 'Show on another device…', click: openShare },
-    { label: 'Share to other devices', type: 'checkbox', checked: !!settings.share, click: () => (settings.share ? (update({ share: false }), stopShare()) : openShare()) },
+    { label: tr('m_settings'), click: openSettings },
+    { type: 'separator' },
+    { label: tr('visible'), type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
+    { label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
+    { label: tr('m_video'), accelerator: 'Ctrl+Alt+V', click: openStudio },
+    { label: tr('m_shareOpen'), click: openShare },
+    { label: tr('m_shareOn'), type: 'checkbox', checked: !!settings.share, click: () => (settings.share ? (update({ share: false }), stopShare()) : openShare()) },
     { type: 'separator' },
     ...Object.entries(STYLES).map(([id, label]) => ({
       label, type: 'radio', checked: settings.style === id, click: () => update({ style: id }),
     })),
-    { label: 'Next style', accelerator: 'Ctrl+Alt+S', click: cycleStyle },
-    { label: 'Edge glow', type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) },
-    { label: 'Colourful keywords', type: 'checkbox', checked: settings.colorWords, click: () => update({ colorWords: !settings.colorWords }) },
-    { label: 'Clock and controls', type: 'checkbox', checked: settings.chrome, click: () => update({ chrome: !settings.chrome }) },
-    { label: 'Background', submenu: Object.entries(BACKGROUNDS).map(([id, label]) => ({
-      label, type: 'radio', checked: settings.bg === id, click: () => update({ bg: id }),
+    { label: tr('m_nextStyle'), accelerator: 'Ctrl+Alt+S', click: cycleStyle },
+    { label: tr('glow'), type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) },
+    { label: tr('colorWords'), type: 'checkbox', checked: settings.colorWords, click: () => update({ colorWords: !settings.colorWords }) },
+    { label: tr('chrome'), type: 'checkbox', checked: settings.chrome, click: () => update({ chrome: !settings.chrome }) },
+    { label: tr('p_background'), submenu: Object.keys(BACKGROUNDS).map((id) => ({
+      label: tr(`bg_${id}`), type: 'radio', checked: settings.bg === id, click: () => update({ bg: id }),
     })) },
-    { label: 'Next background', accelerator: 'Ctrl+Alt+B', click: cycleBackground },
-    { label: 'Clock style', submenu: Object.entries(CLOCKS).map(([id, label]) => ({
-      label, type: 'radio', checked: settings.clock === id, click: () => update({ clock: id }),
+    { label: tr('m_nextBg'), accelerator: 'Ctrl+Alt+B', click: cycleBackground },
+    { label: tr('m_clockStyle'), submenu: Object.keys(CLOCKS).map((id) => ({
+      label: tr(`c_${id}`), type: 'radio', checked: settings.clock === id, click: () => update({ clock: id }),
     })) },
     { type: 'separator' },
-    { label: 'Lyrics earlier (−0.25 s)', accelerator: 'Ctrl+Alt+Left', click: () => update({ offset: settings.offset - 0.25 }) },
-    { label: 'Lyrics later (+0.25 s)', accelerator: 'Ctrl+Alt+Right', click: () => update({ offset: settings.offset + 0.25 }) },
-    { label: `Reset timing (now ${settings.offset >= 0 ? '+' : ''}${settings.offset} s)`, enabled: settings.offset !== 0, click: () => update({ offset: 0 }) },
+    { label: tr('m_earlier'), accelerator: 'Ctrl+Alt+Left', click: () => update({ offset: settings.offset - 0.25 }) },
+    { label: tr('m_later'), accelerator: 'Ctrl+Alt+Right', click: () => update({ offset: settings.offset + 0.25 }) },
+    { label: tr('m_resetTiming', { v: `${settings.offset >= 0 ? '+' : ''}${settings.offset}` }), enabled: settings.offset !== 0, click: () => update({ offset: 0 }) },
     { type: 'separator' },
-    { label: 'Quit Lyric Shower', click: () => app.quit() },
+    { label: tr('quit'), click: () => app.quit() },
   ]));
 }
 
@@ -377,6 +434,9 @@ else app.whenReady().then(() => {
   });
   ipcMain.on('studio', openStudio);
   ipcMain.on('share', openShare);
+  ipcMain.on('open-settings', openSettings);
+  ipcMain.on('settings-act', settingsAction);
+  ipcMain.handle('settings-get', () => ({ ...view(), version: app.getVersion(), platform: process.platform }));
   ipcMain.handle('now-playing', () => playing && { ...playing, art: playingArt });
   ipcMain.handle('artwork', (_e, meta) => artwork(meta).catch(() => null));
   ipcMain.handle('direct', (_e, req) => direct(req).catch((e) => ({ error: e.message })));
@@ -402,7 +462,7 @@ else app.whenReady().then(() => {
 
   win.loadFile('index.html');
   win.webContents.on('did-finish-load', () => {
-    send('settings', settings);
+    sendSettings();
     if (settings.visible) win.showInactive();
     win.setBounds(screen.getPrimaryDisplay().bounds); // Windows trims a window taller than the work area when it's created; cover the whole screen
     // Hearing the PC's sound (loopback) only exists on Windows; elsewhere effects follow the lyrics.

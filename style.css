@@ -6,7 +6,6 @@
 @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 :root {
-  --pulse: 0;  /* flare on each sung word */
   --kick: 0;   /* flare on each bass hit heard from the PC */
   --level: 0;  /* how loud the music is right now */
   --energy: 0; /* the strongest of the three; most effects follow this */
@@ -17,7 +16,7 @@
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 body {
-  font-family: "Inter Tight", sans-serif;
+  font-family: "Inter Tight", "Nirmala UI", "Kohinoor Bangla", "Kohinoor Devanagari", "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif;
   color: #fff;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -281,7 +280,6 @@ body.panel-open .panel { opacity: 1; visibility: visible; pointer-events: auto; 
 }
 .panel button:hover { background: rgb(255 255 255 / .14); }
 .panel button[aria-pressed="true"] { background: var(--soft); border-color: var(--soft); color: #15101c; }
-.panel .studio-btn { flex-basis: 100%; padding: 10px 12px; background: linear-gradient(120deg, color-mix(in oklab, var(--a) 45%, transparent), color-mix(in oklab, var(--b) 45%, transparent)); border-color: transparent; }
 
 /* ---------- Messages: each line arrives as a chat bubble, stacked under the clock ---------- */
 .msg-card, .map-head, .loc { display: none; }
@@ -575,7 +573,6 @@ body.fullscreen .controls .i-exit { display: block; }
 
 /* Another device (the shared link): a normal page, so it needs its own background and a visible pointer. */
 html.remote, html.remote body { background: #000; cursor: default; }
-html.remote .studio-btn { display: none; }
 
 /* Browser preview only: a stand-in desktop so the see-through styles can be judged. */
 html.demo body { background: radial-gradient(120% 120% at 70% 20%, #3a4256, #141821 60%, #0b0d12); cursor: default; }

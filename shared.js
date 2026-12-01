@@ -1,5 +1,11 @@
 // Shared by the overlay (renderer.js) and the video studio (studio.js, reel.js).
 
+// ---------- Letters ----------
+// Letters as a reader sees them: Hindi and Bengali vowel signs and joined consonants stay with their letter,
+// and emoji stay whole. Splitting by code point instead leaves vowel signs on their own, drawn on dotted circles.
+const GRAPHEMES = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const graphemes = (s) => (GRAPHEMES ? [...GRAPHEMES.segment(s)].map((g) => g.segment) : [...s]);
+
 // ---------- Colourful keywords ----------
 // Longer words and held notes are "keywords": they get their own vivid colour.
 const SMALL = new Set('about after again their there these those where which while would could should because before through never always being every other still just like what when your with from have this that them they were been will into only over some than then very'.split(' '));
@@ -49,4 +55,4 @@ function hsl(r, g, b) {
   return [(h * 60 + 360) % 360, s, l];
 }
 
-if (typeof module !== 'undefined') module.exports = { isKeyword, pickHue, lineSeed };
+if (typeof module !== 'undefined') module.exports = { isKeyword, pickHue, lineSeed, graphemes };

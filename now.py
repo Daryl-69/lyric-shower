@@ -4,6 +4,9 @@ Reads the Windows media session (the same thing the volume flyout shows), so it 
 Apple Music, YouTube Music in Chrome/Edge, Spotify and anything else that uses media controls.
 Line shapes:  {"title", "artist", "album", "app", "duration", "pos", "playing"}  |  {"title": null}
               {"art": "data:image/...;base64,..." | null}   (only when the cover changes)
+
+Players often show a placeholder cover first (Chrome its own icon, Apple Music a black square) and the
+real one a moment later, so the cover is read again every couple of seconds and sent when it changes.
 """
 import asyncio
 import base64
@@ -84,7 +87,7 @@ async def main():
     mgr = await Manager.request_async()
     commands = asyncio.Queue()
     threading.Thread(target=read_commands, args=(asyncio.get_running_loop(), commands), daemon=True).start()
-    key, art_sent, watch, first_poll = None, False, None, True
+    key, art_seen, watch, first_poll, polls = None, None, None, True, 0
     while True:
         try:
             while not commands.empty():
@@ -110,16 +113,18 @@ async def main():
                 if (p.title, p.artist) != key:
                     # A song already playing when we start was joined midway: our own timing can't know where.
                     joined_midway = first_poll and playing
-                    key, art_sent, watch = (p.title, p.artist), False, Stopwatch(playing)
+                    key, art_seen, watch = (p.title, p.artist), None, Stopwatch(playing)
                     emit({"art": None})
                 watch.run(playing)
                 estimated = not duration and not t.position
                 if estimated:
                     pos = watch.read()
-                if not art_sent and p.thumbnail:  # covers can arrive a moment after the title
-                    art_sent = True
+                if p.thumbnail and (art_seen is None or polls % 8 == 0):  # every 2 s, and as soon as one exists
                     try:
-                        emit({"art": await read_art(p.thumbnail)})
+                        art = await read_art(p.thumbnail)
+                        if art != art_seen:
+                            art_seen = art
+                            emit({"art": art})
                     except Exception as e:
                         print(f"cover read failed: {e}", file=sys.stderr, flush=True)
 
@@ -132,6 +137,7 @@ async def main():
         except Exception as e:  # a session can vanish mid-read when an app closes
             print(f"media session read failed: {e}", file=sys.stderr, flush=True)
         first_poll = False
+        polls += 1
         await asyncio.sleep(0.25)
 
 

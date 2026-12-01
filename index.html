@@ -30,7 +30,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         </div>
         <img class="cover-glow" data-art alt="" aria-hidden="true">
-        <img class="cover" data-art alt="Album cover">
+        <img class="cover" data-art alt="Album cover" data-i18n-alt="a_cover">
       </div>
       <h1 class="title"></h1>
       <p class="artist"></p>
@@ -66,71 +66,69 @@
     <svg class="defs" aria-hidden="true" width="0" height="0">
       <filter id="goo" x="-10%" y="-10%" width="120%" height="320%"><feGaussianBlur in="SourceGraphic" stdDeviation="3.2"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter>
     </svg>
-    <nav class="controls" data-hit aria-label="Music controls">
+    <nav class="controls" data-hit aria-label="Music controls" data-i18n-aria="a_controls">
       <div class="ctl-art"><img data-art alt=""></div>
-      <button data-cmd="prev" aria-label="Previous song">
+      <button data-cmd="prev" aria-label="Previous song" data-i18n-aria="a_prev">
         <svg viewBox="0 0 24 24"><path d="M6 5v14"/><path class="tri" d="M19 5.5v13L9 12z"/></svg>
       </button>
-      <button data-cmd="toggle" aria-label="Play or pause">
+      <button data-cmd="toggle" aria-label="Play or pause" data-i18n-aria="a_toggle">
         <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
         <svg class="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>
       </button>
-      <button data-cmd="next" aria-label="Next song">
+      <button data-cmd="next" aria-label="Next song" data-i18n-aria="a_next">
         <svg viewBox="0 0 24 24"><path d="M18 5v14"/><path class="tri" d="M5 5.5v13L15 12z"/></svg>
       </button>
       <div class="ctl-bar" aria-hidden="true"><i></i></div>
-      <button data-toggle="fullscreen" aria-label="Full screen">
+      <button data-toggle="fullscreen" aria-label="Full screen" data-i18n-aria="fullscreen">
         <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         <svg class="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
       </button>
     </nav>
 
     <!-- The settings dot, bottom right. -->
-    <button class="dot" data-hit aria-label="Lyric Shower settings" aria-expanded="false"></button>
-    <div class="panel" data-hit role="dialog" aria-label="Lyric Shower settings">
-      <p class="panel-label">Look</p>
+    <button class="dot" data-hit aria-label="Lyric Shower settings" data-i18n-aria="a_settings" aria-expanded="false"></button>
+    <div class="panel" data-hit role="dialog" aria-label="Lyric Shower settings" data-i18n-aria="a_settings">
+      <p class="panel-label" data-i18n="look">Look</p>
       <div class="seg" data-key="style">
         <button data-val="aura">Aura</button><button data-val="lens">Lens</button><button data-val="kinetic">Kinetic</button>
         <button data-val="constellation">Stars</button><button data-val="messages">Messages</button>
         <button data-val="karaoke">Karaoke</button><button data-val="captions">Captions</button><button data-val="typewriter">Terminal</button>
         <button data-val="pop">Pop</button><button data-val="cover">Cover</button>
       </div>
-      <p class="panel-label">Background</p>
+      <p class="panel-label" data-i18n="p_background">Background</p>
       <div class="seg" data-key="bg">
-        <button data-val="art">Album art</button><button data-val="black">Black</button><button data-val="clear">See-through</button>
+        <button data-val="art" data-i18n="bg_art">Album art</button><button data-val="black" data-i18n="bg_black">Black</button><button data-val="clear" data-i18n="bg_clear">See-through</button>
       </div>
-      <p class="panel-label">Clock</p>
+      <p class="panel-label" data-i18n="p_clock">Clock</p>
       <div class="seg" data-key="clock">
-        <button data-val="bold">Bold</button><button data-val="thin">Thin</button><button data-val="serif">Serif</button>
-        <button data-val="stacked">Stacked</button><button data-val="outline">Outline</button><button data-val="neon">Neon</button>
-        <button data-val="glass">Glass</button><button data-val="liquid">Liquid glass</button><button data-val="flip">Flip</button>
-        <button data-val="dots">LED dots</button><button data-val="analog">Analog</button><button data-val="blood">Blood drip</button>
+        <button data-val="bold" data-i18n="c_bold">Bold</button><button data-val="thin" data-i18n="c_thin">Thin</button><button data-val="serif" data-i18n="c_serif">Serif</button>
+        <button data-val="stacked" data-i18n="c_stacked">Stacked</button><button data-val="outline" data-i18n="c_outline">Outline</button><button data-val="neon" data-i18n="c_neon">Neon</button>
+        <button data-val="glass" data-i18n="c_glass">Glass</button><button data-val="liquid" data-i18n="c_liquid">Liquid glass</button><button data-val="flip" data-i18n="c_flip">Flip</button>
+        <button data-val="dots" data-i18n="c_dots">LED dots</button><button data-val="analog" data-i18n="c_analog">Analog</button><button data-val="blood" data-i18n="c_blood">Blood drip</button>
       </div>
-      <p class="panel-label">Clock colour</p>
+      <p class="panel-label" data-i18n="clockColor">Clock colour</p>
       <div class="seg swatches" data-key="clockColor">
-        <button data-val="auto" aria-label="Automatic" title="Automatic"></button>
-        <button data-val="white" aria-label="White" title="White"></button>
-        <button data-val="album" aria-label="Album colour" title="Album colour"></button>
-        <button data-val="gradient" aria-label="Album gradient" title="Album gradient"></button>
-        <button data-val="rainbow" aria-label="Rainbow" title="Rainbow"></button>
-        <button data-val="red" aria-label="Red" title="Red"></button>
-        <button data-val="amber" aria-label="Amber" title="Amber"></button>
-        <button data-val="mint" aria-label="Mint" title="Mint"></button>
-        <button data-val="sky" aria-label="Sky blue" title="Sky blue"></button>
-        <button data-val="pink" aria-label="Pink" title="Pink"></button>
-        <button data-val="lilac" aria-label="Lilac" title="Lilac"></button>
+        <button data-val="auto" aria-label="Automatic" title="Automatic" data-i18n-aria="k_auto" data-i18n-title="k_auto"></button>
+        <button data-val="white" aria-label="White" title="White" data-i18n-aria="k_white" data-i18n-title="k_white"></button>
+        <button data-val="album" aria-label="Album colour" title="Album colour" data-i18n-aria="k_album" data-i18n-title="k_album"></button>
+        <button data-val="gradient" aria-label="Album gradient" title="Album gradient" data-i18n-aria="k_gradient" data-i18n-title="k_gradient"></button>
+        <button data-val="rainbow" aria-label="Rainbow" title="Rainbow" data-i18n-aria="k_rainbow" data-i18n-title="k_rainbow"></button>
+        <button data-val="red" aria-label="Red" title="Red" data-i18n-aria="k_red" data-i18n-title="k_red"></button>
+        <button data-val="amber" aria-label="Amber" title="Amber" data-i18n-aria="k_amber" data-i18n-title="k_amber"></button>
+        <button data-val="mint" aria-label="Mint" title="Mint" data-i18n-aria="k_mint" data-i18n-title="k_mint"></button>
+        <button data-val="sky" aria-label="Sky blue" title="Sky blue" data-i18n-aria="k_sky" data-i18n-title="k_sky"></button>
+        <button data-val="pink" aria-label="Pink" title="Pink" data-i18n-aria="k_pink" data-i18n-title="k_pink"></button>
+        <button data-val="lilac" aria-label="Lilac" title="Lilac" data-i18n-aria="k_lilac" data-i18n-title="k_lilac"></button>
       </div>
       <div class="toggles">
-        <button data-studio class="studio-btn">Save a lyric video file</button>
-        <button data-share class="studio-btn">Show on another device</button>
-        <button data-toggle="fullscreen">Full screen</button>
-        <button data-toggle="glow">Edge glow</button>
-        <button data-toggle="colorWords">Colour words</button>
-        <button data-toggle="chrome">Clock &amp; controls</button>
+        <button data-toggle="fullscreen" data-i18n="fullscreen">Full screen</button>
+        <button data-toggle="glow" data-i18n="glow">Edge glow</button>
+        <button data-toggle="colorWords" data-i18n="colorWords">Colour words</button>
+        <button data-toggle="chrome" data-i18n="chrome">Clock &amp; controls</button>
       </div>
-      <p class="panel-label">Timing <span class="offset-val">0.00 s</span></p>
+      <p class="panel-label"><span data-i18n="timing">Timing</span> <span class="offset-val">0.00 s</span></p>
       <div class="seg nudge">
-        <button data-nudge="-0.25">Earlier</button><button data-nudge="0">Reset</button><button data-nudge="0.25">Later</button>
+        <button data-nudge="-0.25" data-i18n="earlier">Earlier</button><button data-nudge="0" data-i18n="reset">Reset</button><button data-nudge="0.25" data-i18n="later">Later</button>
       </div>
     </div>
   </div>
@@ -138,6 +136,7 @@
   <div class="glow-layer" aria-hidden="true"><div class="halo"><div class="edge"></div></div><div class="edge rim"></div><div class="halo kw-flash"><div class="edge"></div></div></div>
   <div class="toast" role="status"></div>
 
+  <script src="i18n.js"></script>
   <script src="lyrics.js"></script>
   <script src="shared.js"></script>
   <script src="stars.js"></script>

@@ -15,12 +15,28 @@ let track = null; // { key, lines, status }
 const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
 let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
 let asleep = false; // the website's preview can be held still (see the demo below)
+// The beat values change every frame, so they go on the few parts that read them: the backdrops, the cover,
+// the edge glow, the clock, the controls and the word being sung. On the page root they made the browser
+// restyle every word on the lyric sheet, every frame (and re-resolve each letter's glow animation).
+const beatScopes = ['.backdrop', '.aura-bg', '.cover-wrap', '.glow-layer', '.ctl-art', '.dot', '.clock'].map($);
+const beatSet = new Map();
+let beatWord = null;
+function setBeat(els, vals) {
+  for (const e of els) {
+    let had = beatSet.get(e);
+    if (!had) beatSet.set(e, (had = {}));
+    for (const k in vals) if (had[k] !== vals[k]) e.style.setProperty(k, (had[k] = vals[k]));
+  }
+}
 // How fast letters type in, as a multiple of the word's sung length (higher finishes sooner).
 const TYPE_SPEED = { aura: 1.4, lens: 1.6, kinetic: 3, captions: 3, typewriter: 1.15 };
 const SCROLLS = { aura: 0.42, karaoke: 0.5 }; // looks that scroll the whole lyric sheet, and where the current line sits
 Stars.init($('.sky'));
 
 const position = () => clock.base + (clock.playing ? (performance.now() - clock.at) / 1000 : 0);
+// The interface language: the app's choice, or (on another device) that browser's own.
+const lang = () => settings.ui || I18N.resolve('auto', navigator.language);
+const say = (key, vars) => I18N.t(lang(), key, vars);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -52,6 +68,10 @@ function applySettings(s) {
   });
   document.querySelectorAll('[data-toggle]').forEach((b) => b.setAttribute('aria-pressed', !!settings[b.dataset.toggle]));
   $('.offset-val').textContent = `${settings.offset > 0 ? '+' : ''}${settings.offset.toFixed(2)} s`;
+  if (document.documentElement.lang !== lang()) {
+    I18N.apply(document, lang());
+    if (track) noteFor(track);
+  }
 }
 
 // Settings changes go through the app (which saves them and updates the tray); in a plain browser, apply directly.
@@ -68,7 +88,7 @@ function change(patch) {
 }
 
 function onNow(m) {
-  if ('art' in m) return setArt(m.art);
+  if ('art' in m) return gotArt(m.art);
   if (m.error) return toast(m.error);
   if (!m.title) return body.classList.add('idle');
   body.classList.remove('idle');
@@ -76,13 +96,15 @@ function onNow(m) {
   const key = `${m.title}\u0000${m.artist}`;
   if (!track || track.key !== key) {
     newTrack(key, m);
-    if (m.joinedMidway) toast("This player doesn't share where the song is, so lyrics start lined up from the next song. To fix this one now, nudge with Ctrl+Alt+← / →.");
+    if (m.joinedMidway) toast(say('n_midway'));
   }
-  // Re-sync only on fresh, meaningfully different reports so the clock does not jitter.
-  if (m.playing !== clock.playing || (m.pos !== clock.lastPos && Math.abs(m.pos - position()) > 0.35)) {
+  // Follow the player: jump on a seek or play/pause, and otherwise close small differences a little at a time,
+  // so lyrics never sit a fixed fraction of a second off (ignoring anything under 0.35 s used to allow that).
+  const drift = m.pos - position();
+  if (m.playing !== clock.playing || Math.abs(drift) > 0.8) {
     clock.base = m.pos;
     clock.at = performance.now();
-  }
+  } else if (m.pos !== clock.lastPos) clock.base += drift * 0.3;
   clock.playing = m.playing;
   clock.lastPos = m.pos;
   clock.duration = m.duration || track.duration || 0; // Apple Music reports no length; LRCLIB's stands in
@@ -95,6 +117,8 @@ function newTrack(key, m) {
   clock.lastPos = null;
   el.title.textContent = el.chipTitle.textContent = meta.title;
   el.artist.textContent = el.chipArtist.textContent = meta.artist;
+  Object.assign(cover, { key, app: m.app || '', online: null, asked: null });
+  pickArt();
   render();
   setNote('');
   el.chip.classList.add('show');
@@ -117,12 +141,11 @@ async function loadLyrics(t, m) {
     setTimeout(() => track === t && loadLyrics(t, m), 20000);
   }
   render();
-  setNote({
-    ready: '',
-    instrumental: 'Instrumental',
-    none: 'No synced lyrics for this song yet',
-    error: "Can't reach the lyrics library. Trying again in 20 seconds.",
-  }[t.status]);
+  noteFor(t);
+}
+
+function noteFor(t) {
+  setNote({ ready: '', loading: '', instrumental: say('n_instrumental'), none: say('n_none'), error: say('n_error') }[t.status]);
 }
 
 const PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
@@ -156,7 +179,7 @@ function render() {
         w.el.style.setProperty('--kh', w.kh);
       }
       w.el.dataset.t = w.text; // Kinetic's streak copies the word
-      w.chars = [...w.text].map((ch) => {
+      w.chars = graphemes(w.text).map((ch) => {
         const c = document.createElement('span');
         c.className = 'c';
         c.textContent = ch;
@@ -284,6 +307,7 @@ function frame(ts) {
         }
       });
     }
+    beatWord = nowIdx >= 0 ? lines[active].words[nowIdx].el : null;
     // Captions: show the group of words being sung (or just sung), and pop it in when the group changes.
     if (active >= 0 && settings.style === 'captions') {
       const l = lines[active], chunk = l.words[nowIdx >= 0 ? nowIdx : lastSung].chunk;
@@ -297,7 +321,7 @@ function frame(ts) {
         pulse = 1;
         const w = lines[active].words[nowIdx];
         if (w.kh != null) { // a keyword: the edge flashes its colour
-          root.style.setProperty('--kwc', `hsl(${w.kh} 95% 62%)`);
+          beatScopes[3].style.setProperty('--kwc', `hsl(${w.kh} 95% 62%)`);
           kwPulse = 1;
         }
       }
@@ -306,6 +330,7 @@ function frame(ts) {
     body.classList.toggle('gap', !!gap);
     if (settings.style === 'constellation') Stars.frame(t, lines, active, audio, ts);
   } else {
+    beatWord = null;
     el.dots.classList.remove('show');
     body.classList.remove('gap');
     if (settings.style === 'constellation') Stars.frame(t, [], -1, audio, ts);
@@ -314,20 +339,19 @@ function frame(ts) {
 
   pulse = Math.max(0, pulse - dt * 2.4);
   kwPulse = Math.max(0, kwPulse - dt * 1.6);
-  root.style.setProperty('--kwpulse', kwPulse.toFixed(3));
   hear(dt, ts);
   // One "energy" drives every reactive effect: the beat when we can hear it, sung words always.
   const energy = Math.max(pulse * 0.8, audio.kick, audio.level * 0.6);
-  root.style.setProperty('--pulse', pulse.toFixed(3));
-  root.style.setProperty('--kick', audio.kick.toFixed(3));
-  root.style.setProperty('--level', audio.level.toFixed(3));
-  root.style.setProperty('--energy', energy.toFixed(3));
+  const beat = { '--kick': audio.kick.toFixed(3), '--level': audio.level.toFixed(3), '--energy': energy.toFixed(3), '--kwpulse': kwPulse.toFixed(3) };
+  setBeat(beatScopes, beat);
+  if (beatWord) setBeat([beatWord], beat);
   if (clock.duration) {
     const s = Math.min(position(), clock.duration);
     el.bar.style.transform = `scaleX(${s / clock.duration})`;
     el.ctlBar.style.transform = `scaleY(${s / clock.duration})`;
-    el.cur.textContent = mmss(s);
-    el.dur.textContent = mmss(clock.duration);
+    const cur = mmss(s), dur = mmss(clock.duration);
+    if (el.cur.textContent !== cur) el.cur.textContent = cur; // rewriting the same text still costs a layout
+    if (el.dur.textContent !== dur) el.dur.textContent = dur;
   }
   if (root.classList.contains('held')) asleep = true;
   else requestAnimationFrame(frame);
@@ -381,6 +405,67 @@ function hear(dt, now) {
     audio.lastKick = now;
   }
   audio.bassAvg += (bass - audio.bassAvg) * 0.06;
+}
+
+// ---------- Which cover to show ----------
+// Players hand over whatever image they have: a browser may share its own icon or a tiny video frame, and
+// Apple Music a black square. Those are swapped for the album's real cover from Apple's catalogue.
+const cover = { thumb: null, verdict: null, online: null, asked: null, key: null, app: '', shown: undefined };
+const BROWSER = /chrome|msedge|edge|firefox|308046B0AF4A39CB|brave|opera|vivaldi|arc|zen/i;
+
+function gotArt(url) {
+  cover.thumb = url;
+  cover.verdict = null;
+  if (!url) { cover.online = null; return showArt(null); } // a song change: the new song's lookup starts with its title
+  judgeArt(url).then((v) => {
+    if (cover.thumb !== url) return;
+    cover.verdict = v;
+    pickArt();
+  });
+}
+
+function pickArt() {
+  if (cover.online) return showArt(cover.online);
+  const v = cover.thumb ? cover.verdict : 'bad';
+  if (!v) return; // still looking at it
+  if (v === 'good' && !BROWSER.test(cover.app)) return showArt(cover.thumb);
+  showArt(v === 'bad' ? null : cover.thumb); // a weak one stands in while a real cover is found
+  if (!track || cover.asked === cover.key || !window.bridge?.artwork) return;
+  const key = (cover.asked = cover.key);
+  window.bridge.artwork({ title: el.title.textContent, artist: el.artist.textContent }).then((url) => {
+    if (!url || cover.key !== key) return;
+    cover.online = url;
+    showArt(url);
+  });
+}
+
+function showArt(url) {
+  if (url === cover.shown) return;
+  cover.shown = url;
+  setArt(url);
+}
+
+// 'good' (a real cover), 'weak' (tiny, or a wide video frame) or 'bad' (a black square, or an icon with see-through corners).
+function judgeArt(url) {
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 24;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      let bright = 0, clear = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        bright = Math.max(bright, d[i] + d[i + 1] + d[i + 2]);
+        if (d[i + 3] < 250) clear++;
+      }
+      const w = img.naturalWidth, h = img.naturalHeight;
+      done(bright < 90 || clear > 20 ? 'bad' : Math.min(w, h) < 250 || Math.abs(w / h - 1) > 0.15 ? 'weak' : 'good');
+    };
+    img.onerror = () => done('bad');
+    img.src = url;
+  });
 }
 
 // ---------- Album colours ----------
@@ -484,7 +569,9 @@ function addDrips(b) {
 
 function tick() {
   const d = new Date();
-  el.date.textContent = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  // The date in the interface language; the computer's own regional format when it's the same language.
+  const loc = settings.locale || navigator.language, l = lang();
+  el.date.textContent = d.toLocaleDateString(loc.toLowerCase().startsWith(l.slice(0, 2)) ? loc : l, { weekday: 'short', month: 'short', day: 'numeric' });
   const h = String(d.getHours() % 12 || 12), m = String(d.getMinutes()).padStart(2, '0');
   setDigits(el.time.querySelector('.hh'), settings.clock === 'stacked' || settings.clock === 'flip' ? h.padStart(2, '0') : h);
   setDigits(el.time.querySelector('.mm'), m);
@@ -525,7 +612,8 @@ function setPanel(open) {
   body.classList.toggle('panel-open', open);
   el.dot.setAttribute('aria-expanded', open);
 }
-el.dot.addEventListener('click', () => setPanel(!body.classList.contains('panel-open')));
+// In the app the dot opens the Settings window; on another device (no app) it opens the small panel.
+el.dot.addEventListener('click', () => (window.bridge ? window.bridge.send('open-settings') : setPanel(!body.classList.contains('panel-open'))));
 // One handler for every button in the controls and the panel.
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.controls button, .panel button');
@@ -534,9 +622,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.cmd) {
     if (window.bridge) window.bridge.send('control', b.dataset.cmd);
     else if (shareKey) fetch(`/control?k=${encodeURIComponent(shareKey)}&cmd=${b.dataset.cmd}`, { method: 'POST' }).catch(() => {});
-  } else if ('studio' in b.dataset) { setPanel(false); window.bridge?.send('studio'); }
-  else if ('share' in b.dataset) { setPanel(false); window.bridge?.send('share'); }
-  else if (seg) change({ [seg]: b.dataset.val });
+  } else if (seg) change({ [seg]: b.dataset.val });
   else if (b.dataset.toggle) change({ [b.dataset.toggle]: !settings[b.dataset.toggle] });
   else if (b.dataset.nudge) change({ offset: +b.dataset.nudge ? settings.offset + +b.dataset.nudge : 0 });
 });
@@ -574,7 +660,7 @@ if (window.bridge) {
   applySettings({ ...saved, fullscreen: false, offset: Number.isFinite(saved.offset) ? saved.offset : 0 });
   const events = new EventSource(`/events?k=${encodeURIComponent(shareKey)}`);
   events.onmessage = (e) => { try { onNow(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  events.onerror = () => toast("Lost the connection to the computer. Is Lyric Shower still running there, with sharing on? Retrying…");
+  events.onerror = () => toast(say('n_lost'));
   events.onopen = () => el.toast.classList.remove('show');
   document.addEventListener('fullscreenchange', () => applySettings({ fullscreen: !!document.fullscreenElement }));
 } else {

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="fonts.css">
   <style>
     :root { color-scheme: dark; }
-    html, body { margin: 0; height: 100%; background: #0c0a10; color: #f4f1f8; font: 500 14px/1.5 "Inter Tight", sans-serif; -webkit-font-smoothing: antialiased; }
+    html, body { margin: 0; height: 100%; background: #0c0a10; color: #f4f1f8; font: 500 14px/1.5 "Inter Tight", "Nirmala UI", "Kohinoor Bangla", "Kohinoor Devanagari", sans-serif; -webkit-font-smoothing: antialiased; }
     main { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 26px 28px; text-align: center; }
     h1 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
     p { margin: 0; color: rgb(244 241 248 / .65); }
@@ -19,17 +19,18 @@
 </head>
 <body>
   <main>
-    <h1>Show the lyrics on another device</h1>
-    <p>iPad, iPhone, Android or another computer, on the same Wi-Fi as this one.</p>
-    <img id="qr" alt="QR code for the link below">
+    <h1 data-i18n="s_title">Show the lyrics on another device</h1>
+    <p data-i18n="s_sub">iPad, iPhone, Android or another computer, on the same Wi-Fi as this one.</p>
+    <img id="qr" alt="QR code for the link below" data-i18n-alt="s_qr">
     <code id="url"></code>
     <ol>
-      <li>Scan the code with the device's camera, or type the link into its browser.</li>
-      <li>On an iPad or phone, use Share › Add to Home Screen to keep it as an app.</li>
-      <li>If Windows asks, allow Lyric Shower on private networks.</li>
+      <li data-i18n="s_1">Scan the code with the device's camera, or type the link into its browser.</li>
+      <li data-i18n="s_2">On an iPad or phone, use Share › Add to Home Screen to keep it as an app.</li>
+      <li data-i18n="s_3">If Windows asks, allow Lyric Shower on private networks.</li>
     </ol>
-    <p>Each device picks its own look with the dot in its corner. Turn sharing off from the tray menu.</p>
+    <p data-i18n="s_4">Each device picks its own look with the dot in its corner. Turn sharing off in Settings.</p>
   </main>
+  <script src="i18n.js"></script>
   <script src="share.js"></script>
 </body>
 </html>

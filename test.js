@@ -104,3 +104,21 @@ assert.strictEqual(bestMatch([{ duration: 300, syncedLyrics: 'x' }], 200), null)
   console.log(`live: "${hit.trackName}" by ${hit.artistName}, wordSync=${hit.hasWordSync}, ${lines.length} lines, first: "${lines[0].text}"`);
   console.log('all tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// ---------- Languages ----------
+const I18N = require('./i18n.js');
+for (const [lang, table] of Object.entries(I18N.TABLES)) {
+  const missing = Object.keys(I18N.TABLES.en).filter((k) => !table[k]);
+  assert.deepStrictEqual(missing, [], `${lang} is missing ${missing}`);
+}
+assert.strictEqual(I18N.resolve('auto', 'pt-PT'), 'pt-BR');
+assert.strictEqual(I18N.resolve('auto', 'bn-IN'), 'bn');
+assert.strictEqual(I18N.resolve('auto', 'fr-FR'), 'en');
+assert.strictEqual(I18N.resolve('hi', 'en-US'), 'hi');
+assert.strictEqual(I18N.t('es', 'version', { v: '1.1' }), 'Versión 1.1');
+// Hindi and Bengali letters keep their vowel signs (code points would split them off).
+assert.deepStrictEqual(graphemes('किया'), ['कि', 'या']);
+assert.deepStrictEqual(graphemes('ভালো'), ['ভা', 'লো']);
+assert.deepStrictEqual(graphemes('día'), ['d', 'í', 'a']);
+console.log('languages: ok');
+

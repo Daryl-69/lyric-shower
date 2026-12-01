@@ -525,7 +525,7 @@ const Reel = (() => {
         const rows = wrap(ctx, words, box.maxW, () => serif(size));
         if (rows.length <= 3 || size === last) {
           ctx.font = serif(size);
-          rows.forEach((r) => r.words.forEach((x) => (x.chars = [...x.w.label].map((ch, n) => ({ ch, x: ctx.measureText(x.w.label.slice(0, n)).width })))));
+          rows.forEach((r) => r.words.forEach((x) => (x.chars = graphemes(x.w.label).map((ch, n, all) => ({ ch, x: ctx.measureText(all.slice(0, n).join('')).width })))));
           return { size, rows, h: rows.length * size * 1.08 };
         }
       }

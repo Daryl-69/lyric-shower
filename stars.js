@@ -154,7 +154,7 @@ const Stars = (() => {
 
     // Typing: letters light one by one while the word is sung; the newest one blooms.
     const typed = shrink > 0 ? 1 : clamp01(((t - w.start) / Math.max(0.05, w.end - w.start)) * 2);
-    const chars = [...text], lit = Math.ceil(typed * chars.length);
+    const chars = graphemes(text), lit = Math.ceil(typed * chars.length);
     const head = chars.slice(0, lit).join(''), headW = ctx.measureText(head).width;
 
     ctx.shadowColor = 'rgb(0 0 0 / .5)';

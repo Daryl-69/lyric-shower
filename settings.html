@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="bar">
+      <!-- Drawn traffic lights on Windows and Linux; a Mac shows its own. -->
+      <div class="lights">
+        <button class="light close" data-act="close" data-i18n-aria="close"></button>
+        <button class="light min" data-act="minimize" data-i18n-aria="minimize"></button>
+        <button class="light zoom" data-act="zoom" aria-label="Zoom"></button>
+      </div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.4 10.4 3.4 3.4"/></svg>
+      <input type="search" spellcheck="false" autocomplete="off" data-i18n-aria="search">
+    </label>
+    <nav class="pages" role="tablist" aria-orientation="vertical"></nav>
+  </aside>
+  <main class="content">
+    <div class="bar"></div>
+    <div class="scroll"></div>
+  </main>
+  <script src="i18n.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
