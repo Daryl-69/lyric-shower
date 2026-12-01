@@ -1,0 +1,431 @@
+const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, nativeImage, session, desktopCapturer, ipcMain, shell } = require('electron');
+const { spawn } = require('child_process');
+const crypto = require('crypto');
+const http = require('http');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+
+const STYLES = {
+  aura: 'Aura', lens: 'Lens', kinetic: 'Kinetic', constellation: 'Stars', messages: 'Messages',
+  karaoke: 'Karaoke', captions: 'Captions', typewriter: 'Terminal', pop: 'Pop', cover: 'Cover',
+};
+const BACKGROUNDS = { art: 'Album art', black: 'Black', clear: 'See-through' };
+const CLOCKS = {
+  bold: 'Bold', thin: 'Thin', serif: 'Serif', stacked: 'Stacked', outline: 'Outline', neon: 'Neon',
+  glass: 'Glass', liquid: 'Liquid glass', flip: 'Flip', dots: 'LED dots', analog: 'Analog', blood: 'Blood drip',
+};
+const CLOCK_COLORS = ['auto', 'white', 'album', 'gradient', 'rainbow', 'red', 'amber', 'mint', 'sky', 'pink', 'lilac'];
+// Keep using the folder from before the app had a display name, so saved settings and plans carry over.
+app.setPath('userData', path.join(app.getPath('appData'), 'lyric-shower'));
+const settingsFile = path.join(app.getPath('userData'), 'settings.json');
+let settings = {
+  style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, visible: true,
+  clock: 'bold', clockColor: 'auto', fullscreen: false,
+};
+try {
+  const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''));
+  if ('backdrop' in saved && !('bg' in saved)) saved.bg = saved.backdrop ? 'art' : 'clear'; // older settings files
+  delete saved.backdrop;
+  if (saved.style === 'reel') saved.style = saved.reelStyle === 'cover' ? 'cover' : 'pop'; // the Reel look became the Pop and Cover looks
+  delete saved.reelStyle;
+  settings = { ...settings, ...saved, fullscreen: false }; // always start as the overlay
+} catch {}
+
+// What the page's settings panel may change, and how each value is checked.
+const SETTABLE = {
+  style: (v) => v in STYLES, bg: (v) => v in BACKGROUNDS, glow: (v) => typeof v === 'boolean',
+  colorWords: (v) => typeof v === 'boolean', chrome: (v) => typeof v === 'boolean',
+  offset: (v) => Number.isFinite(v) && Math.abs(v) <= 30,
+  clock: (v) => v in CLOCKS, clockColor: (v) => CLOCK_COLORS.includes(v), fullscreen: (v) => typeof v === 'boolean',
+};
+
+let win, tray, player, studio, shareWin, quitting = false;
+let playing = null, playingArt = null, savedVideo = null; // what the helper last reported, for the studio
+const studioOpen = () => studio && !studio.isDestroyed();
+const send = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v);
+
+function update(patch) {
+  if (patch.fullscreen) patch.visible = true;
+  if (patch.visible === false) patch.fullscreen = false;
+  const modeChanged = 'fullscreen' in patch && patch.fullscreen !== settings.fullscreen;
+  settings = { ...settings, ...patch };
+  settings.offset = Math.round(settings.offset * 100) / 100;
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, fullscreen: false }));
+  send('settings', settings);
+  if (modeChanged) applyMode();
+  if (!settings.visible || studioOpen()) win.hide();
+  else if (settings.fullscreen) { win.show(); win.focus(); }
+  else win.showInactive();
+  buildMenu();
+}
+
+// Overlay: clicks fall through to the desktop except over the controls. Full screen: a normal window that takes the mouse and keys.
+function applyMode() {
+  win.setFocusable(settings.fullscreen);
+  win.setIgnoreMouseEvents(!settings.fullscreen);
+}
+
+// What's playing: Apple scripting on a Mac (now-mac.js); on Windows a small helper reading the media session
+// (now.py: bundled as now.exe in the installed app, run with Python from source).
+function startHelper() {
+  const onLine = (line) => {
+    send('now', line);
+    remember(line);
+  };
+  const fail = (why) => !quitting && onLine(JSON.stringify({ error: `Can't read what's playing: ${why}.` }));
+  if (process.platform === 'darwin') {
+    player = require('./now-mac').startMacHelper(onLine, fail);
+    return;
+  }
+  const proc = app.isPackaged
+    ? spawn(path.join(process.resourcesPath, 'helper', 'now.exe'), [], { windowsHide: true })
+    : spawn('python', [path.join(__dirname, 'now.py')], { windowsHide: true });
+  let buf = '';
+  proc.stdout.setEncoding('utf8');
+  proc.stdout.on('data', (d) => {
+    buf += d;
+    for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) onLine(buf.slice(0, i));
+  });
+  proc.stderr.on('data', (d) => console.error(String(d).trim()));
+  proc.on('error', (e) => fail(e.code !== 'ENOENT' ? e.message
+    : app.isPackaged ? 'its helper is missing, so reinstall Lyric Shower'
+    : 'Python was not found. Install Python 3, then run: pip install -r requirements.txt'));
+  proc.on('exit', (code) => code !== null && fail(`the helper stopped (code ${code})`));
+  player = { command: (cmd) => proc.stdin.writable && proc.stdin.write(`${cmd}\n`), stop: () => proc.kill() };
+}
+
+// Keep the latest song and cover for the studio and other devices, and pass every update on to them.
+let lastNowLine = null, lastArtLine = null;
+function remember(line) {
+  let m;
+  try { m = JSON.parse(line); } catch { return; }
+  if ('art' in m) lastArtLine = line;
+  else lastNowLine = line;
+  for (const res of shareClients) res.write(`data: ${line}\n\n`);
+  if ('art' in m) playingArt = m.art;
+  else if ('title' in m) {
+    const changed = (m.title && `${m.title}|${m.artist}`) !== (playing && `${playing.title}|${playing.artist}`);
+    playing = m.title ? m : null;
+    if (changed && studioOpen()) studio.webContents.send('studio-now', playing);
+  }
+}
+
+// The video studio: its own normal window. The overlay steps aside while it's open, since it would cover it.
+function openStudio() {
+  if (studioOpen()) return studio.focus();
+  if (settings.fullscreen) update({ fullscreen: false });
+  studio = new BrowserWindow({
+    width: 1240, height: 860, minWidth: 900, minHeight: 640, backgroundColor: '#0c0a10', autoHideMenuBar: true,
+    title: 'Lyric Shower Studio', webPreferences: { preload: path.join(__dirname, 'studio-preload.js') },
+  });
+  studio.loadFile('studio.html');
+  win.hide();
+  studio.on('closed', () => {
+    studio = null;
+    if (settings.visible) { win.showInactive(); win.setBounds(screen.getPrimaryDisplay().bounds); }
+  });
+}
+
+// A large cover from Apple's public catalogue search (the one Windows shares is ~300 px). Only the song's title and artist are sent.
+async function artwork({ title, artist } = {}) {
+  if (typeof title !== 'string' || typeof artist !== 'string') return null;
+  const q = new URLSearchParams({ term: `${artist} ${title}`.slice(0, 200), media: 'music', entity: 'song', limit: '5' });
+  const res = await fetch(`https://itunes.apple.com/search?${q}`, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return null;
+  const { results = [] } = await res.json();
+  const norm = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const hit = results.find((r) => norm(r.trackName).startsWith(norm(title).slice(0, 12))) || results[0];
+  if (!hit || !hit.artworkUrl100) return null;
+  const img = await fetch(hit.artworkUrl100.replace('100x100bb', '1200x1200bb'), { signal: AbortSignal.timeout(8000) });
+  if (!img.ok) return null;
+  return `data:${img.headers.get('content-type') || 'image/jpeg'};base64,${Buffer.from(await img.arrayBuffer()).toString('base64')}`;
+}
+
+// ---------- AI direction for the video studio's AI style ----------
+// Claude reads the whole lyric sheet and plans a scene per line; director.js has the same plan made locally,
+// which plays until (and wherever) this one isn't ready. Plans are kept on disk, so a song is only planned once.
+const MOTIFS = ['rain', 'fire', 'night', 'city', 'ocean', 'love', 'heartbreak', 'money', 'speed', 'snow', 'smoke', 'lightning', 'sun', 'bloom', 'crown', 'dance', 'time', 'eyes', 'phone', 'devil', 'angel'];
+const PLAN_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['scenes'],
+  properties: {
+    scenes: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['line', 'motif', 'emoji', 'hue', 'layout', 'transition', 'emphasis', 'energy'],
+        properties: {
+          line: { type: 'integer' },
+          motif: { type: 'string', enum: MOTIFS },
+          emoji: { type: 'string' },
+          hue: { type: 'integer' },
+          layout: { type: 'string', enum: ['giant', 'stack', 'left', 'split', 'tilt'] },
+          transition: { type: 'string', enum: ['zoom', 'slide', 'cut', 'flash', 'glitch'] },
+          emphasis: { type: 'array', items: { type: 'string' } },
+          energy: { type: 'number' },
+        },
+      },
+    },
+  },
+};
+const DIRECTOR_PROMPT = `You direct short lyric music videos, the kind posted as Instagram Reels. A renderer turns your plan into motion graphics, one scene per lyric line, in time with the song.
+
+For every line, plan its scene:
+- motif: what the line is about or the feeling behind it, read from its meaning and the song's story, not only its literal words. The renderer draws it as a particle effect: rain (rain streaks), fire (rising embers), night (stars and shooting stars), city (soft city-light bokeh), ocean (waves), love (rising hearts), heartbreak (falling broken hearts), money (falling cash), speed (light streaks flying past), snow, smoke (drifting haze), lightning (lightning flashes), sun (light rays), bloom (falling petals), crown (sparkles), dance (disco beams), time (floating dust), eyes (bokeh), phone (bokeh), devil (embers), angel (light rays).
+- emoji: one emoji that depicts the line, shown big when its key word is sung; an empty string when nothing fits well.
+- hue: the scene's main colour, 0 to 359.
+- layout: giant (huge centred type, for hooks and choruses), stack (centred stack), left (left-aligned, conversational), split (one word blown up between smaller ones), tilt (angled, energetic).
+- transition: how the scene cuts in: zoom, slide, cut, flash (a burst of light, for the start of a chorus or a drop) or glitch (colour-split, for aggressive lines).
+- emphasis: one to three words copied exactly from the line, the ones to blow up in colour.
+- energy: 0 to 1, how hard the scene hits.
+
+Keep a visual through-line: neighbouring lines in one section usually share a motif and hue, and the look changes when the section changes. Choruses hit harder and stay recognisable each time they come back. Vary layouts across verses. Plan every line, using its index.`;
+
+async function direct(req) {
+  if (!req || typeof req.title !== 'string' || typeof req.artist !== 'string' || !Array.isArray(req.lines) || req.lines.length > 400) return { error: 'bad request' };
+  const lines = req.lines.map((l) => ({ text: String(l && l.text).slice(0, 300), start: Number(l && l.start) || 0 }));
+  const id = crypto.createHash('sha1').update(JSON.stringify([req.title, req.artist, lines.map((l) => l.text)])).digest('hex');
+  const file = path.join(app.getPath('userData'), 'directions', `${id}.json`);
+  try { return { scenes: JSON.parse(fs.readFileSync(file, 'utf8')), cached: true }; } catch {}
+
+  const Anthropic = require('@anthropic-ai/sdk').default;
+  const sheet = lines.map((l, i) => `${i} [${Math.floor(l.start / 60)}:${String(Math.floor(l.start % 60)).padStart(2, '0')}] ${l.text}`).join('\n');
+  let res;
+  try {
+    res = await new Anthropic().beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default', // if the model declines, Anthropic's recommended fallback model answers instead
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: PLAN_SCHEMA } },
+      system: DIRECTOR_PROMPT,
+      messages: [{ role: 'user', content: `Song: "${req.title.slice(0, 200)}" by ${req.artist.slice(0, 200)}\n\nLyrics (index, start time, line):\n${sheet}` }],
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return { error: 'The Anthropic API key was not accepted.' };
+    if (e instanceof Anthropic.RateLimitError) return { error: 'The Anthropic API is rate limiting this key; try again shortly.' };
+    if (e instanceof Anthropic.APIConnectionError) return { error: "Can't reach the Anthropic API." };
+    if (e instanceof Anthropic.APIError) return { error: `The Anthropic API returned an error (${e.status}).` };
+    return { error: 'no-key' }; // the SDK found no credentials, so nothing was sent
+  }
+  if (res.stop_reason !== 'end_turn') return { error: `The plan stopped early (${res.stop_reason}).` };
+  let scenes;
+  try { scenes = JSON.parse(res.content.find((b) => b.type === 'text').text).scenes; } catch { return { error: 'The plan came back unreadable.' }; }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(scenes));
+  return { scenes };
+}
+
+// ---------- Other devices: an iPad, phone or computer on the same Wi-Fi shows the lyrics in its browser ----------
+// Off until the user opens "Show on another device". A random key in the link keeps others on the network out:
+// without it a browser gets the page but no song and no controls.
+const SHARE_PORT = 7171;
+const SHARE_FILES = /^\/(index\.html|style\.css|fonts\.css|renderer\.js|lyrics\.js|shared\.js|stars\.js|reel\.js|assets\/fonts\/[\w.-]+\.woff2)$/;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+const shareClients = new Set();
+let shareServer = null;
+
+function startShare() {
+  if (shareServer) return;
+  shareServer = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://local');
+    const allowed = !!settings.shareKey && url.searchParams.get('k') === settings.shareKey;
+    if (url.pathname === '/events' && allowed) { // the song, live (Server-Sent Events)
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      for (const line of [lastArtLine, lastNowLine]) if (line) res.write(`data: ${line}\n\n`);
+      shareClients.add(res);
+      req.on('close', () => shareClients.delete(res));
+      return;
+    }
+    if (url.pathname === '/control' && req.method === 'POST' && allowed) {
+      const cmd = url.searchParams.get('cmd');
+      if (['toggle', 'next', 'prev'].includes(cmd)) player?.command(cmd);
+      return res.writeHead(204).end();
+    }
+    const file = url.pathname === '/' ? '/index.html' : url.pathname;
+    if (!SHARE_FILES.test(file)) return res.writeHead(404).end();
+    fs.readFile(path.join(__dirname, file), (err, data) => {
+      if (err) return res.writeHead(404).end();
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] });
+      res.end(data);
+    });
+  });
+  shareServer.on('error', (e) => {
+    console.error(`sharing to other devices stopped: ${e.message}`);
+    shareServer = null;
+  });
+  shareServer.listen(SHARE_PORT, '0.0.0.0');
+}
+
+function stopShare() {
+  for (const res of shareClients) res.end();
+  shareClients.clear();
+  shareServer?.close();
+  shareServer = null;
+}
+
+// This computer's address on the local network (a private one when there are several).
+function lanAddress() {
+  const all = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal);
+  return (all.find((a) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))\./.test(a.address)) || all[0] || { address: 'localhost' }).address;
+}
+
+async function openShare() {
+  update({ share: true, shareKey: settings.shareKey || crypto.randomBytes(8).toString('hex') });
+  startShare();
+  const url = `http://${lanAddress()}:${SHARE_PORT}/?k=${settings.shareKey}`;
+  const qr = await require('qrcode').toDataURL(url, { margin: 1, width: 360 });
+  if (shareWin && !shareWin.isDestroyed()) shareWin.close();
+  shareWin = new BrowserWindow({
+    width: 440, height: 640, resizable: false, title: 'Show on another device', backgroundColor: '#0c0a10', autoHideMenuBar: true,
+  });
+  shareWin.setAlwaysOnTop(true, 'screen-saver'); // above the overlay
+  shareWin.loadFile('share.html', { query: { url, qr } });
+}
+
+// Saves a finished video to Videos\Lyric Shower, never overwriting an earlier one.
+function saveVideo(name, bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 2 ** 31) throw new Error('not a video');
+  const base = String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Lyric video';
+  const dir = path.join(app.getPath('videos'), 'Lyric Shower');
+  fs.mkdirSync(dir, { recursive: true });
+  let file = path.join(dir, `${base}.mp4`);
+  for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `${base} (${n}).mp4`);
+  fs.writeFileSync(file, bytes);
+  savedVideo = file;
+  return path.basename(file);
+}
+
+// Tray icon drawn in code: a soft ring, so there is no image file to ship.
+function trayIcon() {
+  const n = 32, px = Buffer.alloc(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - 15.5, y - 15.5), a = Math.max(0, 1 - Math.abs(d - 10) / 3.5);
+    px.set([250, 140, 200, Math.round(a * 255)], (y * n + x) * 4); // BGRA
+  }
+  return nativeImage.createFromBitmap(px, { width: n, height: n, scaleFactor: 2 });
+}
+
+function buildMenu() {
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Show lyrics', type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
+    { label: 'Full screen', type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
+    { label: 'Make a lyric video…', accelerator: 'Ctrl+Alt+V', click: openStudio },
+    { label: 'Show on another device…', click: openShare },
+    { label: 'Share to other devices', type: 'checkbox', checked: !!settings.share, click: () => (settings.share ? (update({ share: false }), stopShare()) : openShare()) },
+    { type: 'separator' },
+    ...Object.entries(STYLES).map(([id, label]) => ({
+      label, type: 'radio', checked: settings.style === id, click: () => update({ style: id }),
+    })),
+    { label: 'Next style', accelerator: 'Ctrl+Alt+S', click: cycleStyle },
+    { label: 'Edge glow', type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) },
+    { label: 'Colourful keywords', type: 'checkbox', checked: settings.colorWords, click: () => update({ colorWords: !settings.colorWords }) },
+    { label: 'Clock and controls', type: 'checkbox', checked: settings.chrome, click: () => update({ chrome: !settings.chrome }) },
+    { label: 'Background', submenu: Object.entries(BACKGROUNDS).map(([id, label]) => ({
+      label, type: 'radio', checked: settings.bg === id, click: () => update({ bg: id }),
+    })) },
+    { label: 'Next background', accelerator: 'Ctrl+Alt+B', click: cycleBackground },
+    { label: 'Clock style', submenu: Object.entries(CLOCKS).map(([id, label]) => ({
+      label, type: 'radio', checked: settings.clock === id, click: () => update({ clock: id }),
+    })) },
+    { type: 'separator' },
+    { label: 'Lyrics earlier (−0.25 s)', accelerator: 'Ctrl+Alt+Left', click: () => update({ offset: settings.offset - 0.25 }) },
+    { label: 'Lyrics later (+0.25 s)', accelerator: 'Ctrl+Alt+Right', click: () => update({ offset: settings.offset + 0.25 }) },
+    { label: `Reset timing (now ${settings.offset >= 0 ? '+' : ''}${settings.offset} s)`, enabled: settings.offset !== 0, click: () => update({ offset: 0 }) },
+    { type: 'separator' },
+    { label: 'Quit Lyric Shower', click: () => app.quit() },
+  ]));
+}
+
+function cycleStyle() {
+  const ids = Object.keys(STYLES);
+  update({ style: ids[(ids.indexOf(settings.style) + 1) % ids.length] });
+}
+
+function cycleBackground() {
+  const ids = Object.keys(BACKGROUNDS);
+  update({ bg: ids[(ids.indexOf(settings.bg) + 1) % ids.length] });
+}
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // audio analysis starts without a click
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(() => {
+  // shortcut: primary display only; add a window per screen.getAllDisplays() if you want lyrics on every monitor.
+  const { bounds } = screen.getPrimaryDisplay();
+  win = new BrowserWindow({
+    ...bounds, transparent: true, frame: false, resizable: false, movable: false,
+    skipTaskbar: true, focusable: false, hasShadow: false, show: false,
+    backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  // Clicks fall through to the desktop, except over the controls and settings dot (the page says when).
+  // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
+  win.setIgnoreMouseEvents(true);
+  setInterval(() => {
+    if (settings.fullscreen || !win.isVisible()) return;
+    const p = screen.getCursorScreenPoint(), b = win.getBounds();
+    send('pointer', { x: p.x - b.x, y: p.y - b.y });
+  }, 50);
+  ipcMain.on('interactive', (_e, on) => {
+    if (!settings.fullscreen) win.setIgnoreMouseEvents(!on);
+  });
+  ipcMain.on('set', (_e, patch) => {
+    const ok = Object.fromEntries(Object.entries(patch || {}).filter(([k, v]) => SETTABLE[k] && SETTABLE[k](v)));
+    if (Object.keys(ok).length) update(ok);
+  });
+  ipcMain.on('studio', openStudio);
+  ipcMain.on('share', openShare);
+  ipcMain.handle('now-playing', () => playing && { ...playing, art: playingArt });
+  ipcMain.handle('artwork', (_e, meta) => artwork(meta).catch(() => null));
+  ipcMain.handle('direct', (_e, req) => direct(req).catch((e) => ({ error: e.message })));
+  ipcMain.handle('save-video', (_e, name, bytes) => saveVideo(name, bytes));
+  ipcMain.on('reveal', () => savedVideo && shell.showItemInFolder(savedVideo));
+  ipcMain.on('control', (_e, cmd) => {
+    if (['toggle', 'next', 'prev'].includes(cmd)) player?.command(cmd);
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  if (process.platform === 'darwin') {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); // follow the user across Spaces and full-screen apps
+    app.dock?.hide(); // a menu-bar app: the tray icon is its home
+  }
+
+  // Let the page hear what the PC is playing (Windows loopback), so effects move with the beat.
+  // Only the audio is analysed, in the page, and nothing is recorded or sent anywhere.
+  session.defaultSession.setDisplayMediaRequestHandler((_req, callback) => {
+    desktopCapturer.getSources({ types: ['screen'] })
+      .then((sources) => callback({ video: sources[0], audio: 'loopback' }))
+      .catch(() => callback({}));
+  });
+  win.webContents.on('console-message', (e, ...legacy) => console.log('[page]', e.message ?? legacy[1]));
+
+  win.loadFile('index.html');
+  win.webContents.on('did-finish-load', () => {
+    send('settings', settings);
+    if (settings.visible) win.showInactive();
+    win.setBounds(screen.getPrimaryDisplay().bounds); // Windows trims a window taller than the work area when it's created; cover the whole screen
+    // Hearing the PC's sound (loopback) only exists on Windows; elsewhere effects follow the lyrics.
+    if (process.platform === 'win32') win.webContents.executeJavaScript('window.listen && listen()', true); // true = a user gesture
+  });
+
+  tray = new Tray(trayIcon());
+  tray.setToolTip('Lyric Shower');
+  tray.on('click', () => update({ visible: !settings.visible }));
+  buildMenu();
+
+  globalShortcut.register('Ctrl+Alt+L', () => update({ visible: !settings.visible }));
+  globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
+  globalShortcut.register('Ctrl+Alt+V', openStudio);
+  globalShortcut.register('Ctrl+Alt+S', cycleStyle);
+  globalShortcut.register('Ctrl+Alt+G', () => update({ glow: !settings.glow }));
+  globalShortcut.register('Ctrl+Alt+B', cycleBackground);
+  globalShortcut.register('Ctrl+Alt+Left', () => update({ offset: settings.offset - 0.25 }));
+  globalShortcut.register('Ctrl+Alt+Right', () => update({ offset: settings.offset + 0.25 }));
+
+  startHelper();
+  if (settings.share) startShare(); // keeps a bookmarked link on the iPad working
+});
+
+app.on('before-quit', () => { quitting = true; player?.stop(); stopShare(); });
+app.on('will-quit', () => globalShortcut.unregisterAll());

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' https://lrclib.net; img-src 'self' data:; style-src 'self'; font-src 'self'">
+  <title>Lyric Shower</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-style="aura" class="idle no-art glow">
+  <div class="stage">
+    <div class="backdrop" aria-hidden="true">
+      <img data-art alt="">
+      <i class="smoke s1"></i><i class="smoke s2"></i><i class="smoke s3"></i>
+      <i class="flash"></i>
+    </div>
+    <canvas class="sky" aria-hidden="true"></canvas>
+    <!-- Pop and Cover: motion graphics drawn full screen in time with the song (reel.js). -->
+    <canvas class="motion" aria-hidden="true"></canvas>
+    <div class="aura-bg" aria-hidden="true">
+      <img data-art alt="">
+      <i class="blob b1"></i><i class="blob b2"></i>
+    </div>
+
+    <aside class="player">
+      <div class="cover-wrap">
+        <div class="cover-fallback" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <img class="cover-glow" data-art alt="" aria-hidden="true">
+        <img class="cover" data-art alt="Album cover">
+      </div>
+      <h1 class="title"></h1>
+      <p class="artist"></p>
+      <div class="bar"><i></i></div>
+      <div class="times"><span class="cur">0:00</span><span class="dur">0:00</span></div>
+    </aside>
+
+    <main class="lyrics-view" aria-live="off">
+      <div class="lyrics"></div>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="note"></p>
+    </main>
+
+    <div class="chip">
+      <div class="chip-art"><img data-art alt=""></div>
+      <div><b></b><span></span></div>
+    </div>
+
+    <!-- Lock-screen layout: date and clock up top, music controls down the left. -->
+    <div class="clock" aria-hidden="true">
+      <div class="date"></div>
+      <div class="time"><span class="hh"></span><span class="sep">:</span><span class="mm"></span></div>
+      <svg class="dial" viewBox="0 0 100 100">
+        <circle class="face" cx="50" cy="50" r="47"/>
+        <g class="ticks"></g>
+        <line class="hand h" x1="50" y1="54" x2="50" y2="27"/>
+        <line class="hand m" x1="50" y1="56" x2="50" y2="12"/>
+        <line class="hand s" x1="50" y1="60" x2="50" y2="8"/>
+        <circle class="hub" cx="50" cy="50" r="2.2"/>
+      </svg>
+    </div>
+    <!-- Blood drip clock: blurs the drips and digits together, then sharpens the edge so they read as one liquid. -->
+    <svg class="defs" aria-hidden="true" width="0" height="0">
+      <filter id="goo" x="-10%" y="-10%" width="120%" height="320%"><feGaussianBlur in="SourceGraphic" stdDeviation="3.2"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter>
+    </svg>
+    <nav class="controls" data-hit aria-label="Music controls">
+      <div class="ctl-art"><img data-art alt=""></div>
+      <button data-cmd="prev" aria-label="Previous song">
+        <svg viewBox="0 0 24 24"><path d="M6 5v14"/><path class="tri" d="M19 5.5v13L9 12z"/></svg>
+      </button>
+      <button data-cmd="toggle" aria-label="Play or pause">
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>
+      </button>
+      <button data-cmd="next" aria-label="Next song">
+        <svg viewBox="0 0 24 24"><path d="M18 5v14"/><path class="tri" d="M5 5.5v13L15 12z"/></svg>
+      </button>
+      <div class="ctl-bar" aria-hidden="true"><i></i></div>
+      <button data-toggle="fullscreen" aria-label="Full screen">
+        <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <svg class="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+      </button>
+    </nav>
+
+    <!-- The settings dot, bottom right. -->
+    <button class="dot" data-hit aria-label="Lyric Shower settings" aria-expanded="false"></button>
+    <div class="panel" data-hit role="dialog" aria-label="Lyric Shower settings">
+      <p class="panel-label">Look</p>
+      <div class="seg" data-key="style">
+        <button data-val="aura">Aura</button><button data-val="lens">Lens</button><button data-val="kinetic">Kinetic</button>
+        <button data-val="constellation">Stars</button><button data-val="messages">Messages</button>
+        <button data-val="karaoke">Karaoke</button><button data-val="captions">Captions</button><button data-val="typewriter">Terminal</button>
+        <button data-val="pop">Pop</button><button data-val="cover">Cover</button>
+      </div>
+      <p class="panel-label">Background</p>
+      <div class="seg" data-key="bg">
+        <button data-val="art">Album art</button><button data-val="black">Black</button><button data-val="clear">See-through</button>
+      </div>
+      <p class="panel-label">Clock</p>
+      <div class="seg" data-key="clock">
+        <button data-val="bold">Bold</button><button data-val="thin">Thin</button><button data-val="serif">Serif</button>
+        <button data-val="stacked">Stacked</button><button data-val="outline">Outline</button><button data-val="neon">Neon</button>
+        <button data-val="glass">Glass</button><button data-val="liquid">Liquid glass</button><button data-val="flip">Flip</button>
+        <button data-val="dots">LED dots</button><button data-val="analog">Analog</button><button data-val="blood">Blood drip</button>
+      </div>
+      <p class="panel-label">Clock colour</p>
+      <div class="seg swatches" data-key="clockColor">
+        <button data-val="auto" aria-label="Automatic" title="Automatic"></button>
+        <button data-val="white" aria-label="White" title="White"></button>
+        <button data-val="album" aria-label="Album colour" title="Album colour"></button>
+        <button data-val="gradient" aria-label="Album gradient" title="Album gradient"></button>
+        <button data-val="rainbow" aria-label="Rainbow" title="Rainbow"></button>
+        <button data-val="red" aria-label="Red" title="Red"></button>
+        <button data-val="amber" aria-label="Amber" title="Amber"></button>
+        <button data-val="mint" aria-label="Mint" title="Mint"></button>
+        <button data-val="sky" aria-label="Sky blue" title="Sky blue"></button>
+        <button data-val="pink" aria-label="Pink" title="Pink"></button>
+        <button data-val="lilac" aria-label="Lilac" title="Lilac"></button>
+      </div>
+      <div class="toggles">
+        <button data-studio class="studio-btn">Save a lyric video file</button>
+        <button data-share class="studio-btn">Show on another device</button>
+        <button data-toggle="fullscreen">Full screen</button>
+        <button data-toggle="glow">Edge glow</button>
+        <button data-toggle="colorWords">Colour words</button>
+        <button data-toggle="chrome">Clock &amp; controls</button>
+      </div>
+      <p class="panel-label">Timing <span class="offset-val">0.00 s</span></p>
+      <div class="seg nudge">
+        <button data-nudge="-0.25">Earlier</button><button data-nudge="0">Reset</button><button data-nudge="0.25">Later</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="glow-layer" aria-hidden="true"><div class="halo"><div class="edge"></div></div><div class="edge rim"></div><div class="halo kw-flash"><div class="edge"></div></div></div>
+  <div class="toast" role="status"></div>
+
+  <script src="lyrics.js"></script>
+  <script src="shared.js"></script>
+  <script src="stars.js"></script>
+  <script src="reel.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

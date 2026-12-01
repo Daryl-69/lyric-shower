@@ -1,0 +1,79 @@
+{
+  "name": "lyric-shower",
+  "productName": "Lyric Shower",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Word-by-word synced lyrics for whatever your computer is playing, as a see-through overlay on Windows and macOS, and on any device on the same Wi-Fi.",
+  "author": "Lyric Shower",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "app.lyricshower.desktop",
+    "productName": "Lyric Shower",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "*.js",
+      "*.html",
+      "*.css",
+      "assets/**/*",
+      "!test.js",
+      "!dist/**",
+      "!build/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "build/helper/now.exe",
+          "to": "helper/now.exe"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Lyric Shower",
+      "artifactName": "Lyric-Shower-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.music",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAppleEventsUsageDescription": "Lyric Shower asks Apple Music or Spotify which song is playing, so it can show that song's lyrics in time."
+      }
+    },
+    "dmg": {
+      "artifactName": "Lyric-Shower-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "26.18.1"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
+    "mediabunny": "1.66.0",
+    "qrcode": "1.5.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Daryl-69/lyric-shower.git"
+  }
+}

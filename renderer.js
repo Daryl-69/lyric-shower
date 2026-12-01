@@ -1,0 +1,570 @@
+/* global cleanMeta, findLyrics, toLines, Stars, Reel, isKeyword, pickHue, lineSeed, paletteOf */
+const $ = (s) => document.querySelector(s);
+const root = document.documentElement;
+const body = document.body;
+const el = {
+  view: $('.lyrics-view'), lyrics: $('.lyrics'), dots: $('.dots'), note: $('.note'),
+  title: $('.player .title'), artist: $('.player .artist'), bar: $('.bar i'), cur: $('.cur'), dur: $('.dur'),
+  chip: $('.chip'), chipTitle: $('.chip b'), chipArtist: $('.chip span'), toast: $('.toast'),
+  ctlBar: $('.ctl-bar i'), date: $('.clock .date'), time: $('.clock .time'), dot: $('.dot'),
+};
+
+let settings = { style: 'aura', glow: true, bg: 'art', colorWords: true, chrome: true, offset: 0, clock: 'bold', clockColor: 'auto', fullscreen: false };
+let kwPulse = 0, albumHue = 268;
+let track = null; // { key, lines, status }
+const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
+let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
+// How fast letters type in, as a multiple of the word's sung length (higher finishes sooner).
+const TYPE_SPEED = { aura: 1.4, lens: 1.6, kinetic: 3, captions: 3, typewriter: 1.15 };
+const SCROLLS = { aura: 0.42, karaoke: 0.5 }; // looks that scroll the whole lyric sheet, and where the current line sits
+Stars.init($('.sky'));
+
+const position = () => clock.base + (clock.playing ? (performance.now() - clock.at) / 1000 : 0);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+async function getJSON(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`LRCLIB answered ${r.status}`);
+  return r.json();
+}
+
+function applySettings(s) {
+  const recolour = 'colorWords' in s && s.colorWords !== settings.colorWords;
+  settings = { ...settings, ...s };
+  body.dataset.style = settings.style;
+  body.dataset.bg = settings.bg;
+  body.dataset.clock = settings.clock;
+  body.dataset.clockColor = settings.clockColor;
+  body.classList.toggle('fullscreen', settings.fullscreen);
+  if (!settings.fullscreen) body.classList.remove('moving');
+  tick();
+  body.classList.toggle('glow', settings.glow);
+  body.classList.toggle('chrome', settings.chrome);
+  if (settings.style !== 'constellation') Stars.clear();
+  track?.lines.forEach((l) => (l.chunk = -1)); // Captions re-picks its word group
+  if (recolour) render();
+  layoutKey = ''; // styles lay lines out differently, so re-place them
+  // Reflect the settings in the panel.
+  document.querySelectorAll('.seg[data-key] button').forEach((b) => {
+    b.setAttribute('aria-pressed', settings[b.parentElement.dataset.key] === b.dataset.val);
+  });
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.setAttribute('aria-pressed', !!settings[b.dataset.toggle]));
+  $('.offset-val').textContent = `${settings.offset > 0 ? '+' : ''}${settings.offset.toFixed(2)} s`;
+}
+
+// Settings changes go through the app (which saves them and updates the tray); in a plain browser, apply directly.
+// On another device (shared link, see main.js) the look is that device's own, kept in its browser.
+const shareKey = !window.bridge && new URLSearchParams(location.search).get('k');
+function change(patch) {
+  if (window.bridge) return window.bridge.send('set', patch);
+  if (shareKey && 'fullscreen' in patch) { // the browser's own full screen (iPad Safari, Android, desktop)
+    if (patch.fullscreen) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen();
+  }
+  applySettings(patch);
+  if (shareKey) try { localStorage.setItem('lyric-shower-look', JSON.stringify(settings)); } catch {}
+}
+
+function onNow(m) {
+  if ('art' in m) return setArt(m.art);
+  if (m.error) return toast(m.error);
+  if (!m.title) return body.classList.add('idle');
+  body.classList.remove('idle');
+
+  const key = `${m.title}\u0000${m.artist}`;
+  if (!track || track.key !== key) {
+    newTrack(key, m);
+    if (m.joinedMidway) toast("This player doesn't share where the song is, so lyrics start lined up from the next song. To fix this one now, nudge with Ctrl+Alt+← / →.");
+  }
+  // Re-sync only on fresh, meaningfully different reports so the clock does not jitter.
+  if (m.playing !== clock.playing || (m.pos !== clock.lastPos && Math.abs(m.pos - position()) > 0.35)) {
+    clock.base = m.pos;
+    clock.at = performance.now();
+  }
+  clock.playing = m.playing;
+  clock.lastPos = m.pos;
+  clock.duration = m.duration || track.duration || 0; // Apple Music reports no length; LRCLIB's stands in
+  body.classList.toggle('paused', !m.playing);
+}
+
+function newTrack(key, m) {
+  const meta = cleanMeta(m);
+  track = { key, lines: [], status: 'loading' };
+  clock.lastPos = null;
+  el.title.textContent = el.chipTitle.textContent = meta.title;
+  el.artist.textContent = el.chipArtist.textContent = meta.artist;
+  render();
+  setNote('');
+  el.chip.classList.add('show');
+  clearTimeout(chipTimer);
+  chipTimer = setTimeout(() => el.chip.classList.remove('show'), 5000);
+  loadLyrics(track, { ...m });
+}
+
+async function loadLyrics(t, m) {
+  try {
+    const rec = await findLyrics(m, getJSON);
+    if (track !== t) return;
+    t.lines = toLines(rec);
+    t.duration = rec && rec.duration;
+    t.status = t.lines.length ? 'ready' : rec && rec.instrumental ? 'instrumental' : 'none';
+  } catch (e) {
+    if (track !== t) return;
+    console.error(e);
+    t.status = 'error';
+    setTimeout(() => track === t && loadLyrics(t, m), 20000);
+  }
+  render();
+  setNote({
+    ready: '',
+    instrumental: 'Instrumental',
+    none: 'No synced lyrics for this song yet',
+    error: "Can't reach the lyrics library. Trying again in 20 seconds.",
+  }[t.status]);
+}
+
+const PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
+
+function render() {
+  motion.scene = null; // Pop and Cover are rebuilt for the new lyrics
+  const lines = track ? track.lines : [];
+  let lastMap = -9;
+  const lineEls = lines.map((l, i) => {
+    const div = document.createElement('div');
+    div.className = 'line';
+    const seed = lineSeed(l.text, i);
+    if (seed % 10 < 3) div.classList.add('me'); // Messages: about a third of lines come from "you", in blue
+    // Messages: now and then a longer line arrives as a shared Maps location, like in the reel it copies.
+    else if (seed % 4 === 1 && l.words.length >= 5 && i - lastMap >= 6) {
+      lastMap = i;
+      div.classList.add('map');
+      div.insertAdjacentHTML('afterbegin', '<div class="map-head" aria-hidden="true"><small>Maps</small><i class="pin"></i></div>');
+    }
+    let chunk = 0, chunkLen = 0;
+    for (const [j, w] of l.words.entries()) {
+      // Captions: words go in groups of up to three (or fewer if they're long), shown one group at a time.
+      if (chunkLen >= 3 || (chunkLen && w.text.length > 9)) { chunk++; chunkLen = 0; }
+      w.chunk = chunk;
+      chunkLen++;
+      w.el = document.createElement('span');
+      w.el.className = w.end - w.start > 1.2 ? 'w long' : 'w';
+      w.kh = settings.colorWords && isKeyword(w) ? pickHue(albumHue, seed, j) : null;
+      if (w.kh != null) {
+        w.el.classList.add('kw');
+        w.el.style.setProperty('--kh', w.kh);
+      }
+      w.el.dataset.t = w.text; // Kinetic's streak copies the word
+      w.chars = [...w.text].map((ch) => {
+        const c = document.createElement('span');
+        c.className = 'c';
+        c.textContent = ch;
+        w.el.append(c);
+        return c;
+      });
+      w.state = '';
+      w.lit = 0;
+      div.append(w.el);
+      if (w.space) div.append(' ');
+    }
+    if (div.classList.contains('map')) {
+      const loc = document.createElement('span');
+      loc.className = 'loc';
+      loc.innerHTML = PIN;
+      loc.append(el.artist.textContent || 'Now playing');
+      div.append(loc);
+    }
+    l.chunk = -1;
+    l.el = div;
+    return div;
+  });
+  // Messages opens the conversation with a shared-location style card for the song.
+  const card = document.createElement('div');
+  card.className = 'msg-card';
+  card.innerHTML = `<div class="msg-card-art"><img data-art alt=""></div><b></b><span>${PIN}<em></em></span>`;
+  card.querySelector('b').textContent = el.title.textContent;
+  card.querySelector('em').textContent = el.artist.textContent;
+  const art = document.querySelector('.cover').getAttribute('src');
+  if (art) card.querySelector('img').src = art;
+  el.lyrics.replaceChildren(card, ...lineEls);
+  layoutKey = '';
+  lastNow = -1;
+}
+
+function setNote(text) {
+  el.note.textContent = text;
+  el.note.style.animation = 'none';
+  void el.note.offsetWidth; // restart the fade in Lens/Kinetic
+  el.note.style.animation = '';
+}
+
+function toast(text) {
+  el.toast.textContent = text;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 12000);
+}
+
+// Place lines: which is active, how far each is from it, and (Aura) scroll it to 42% height.
+function layout(lines, active, anchor, gap) {
+  // Messages: remember where each bubble was, so the stack can glide up instead of jumping (FLIP).
+  const flip = settings.style === 'messages' ? [...el.lyrics.children].map((n) => [n, n.getBoundingClientRect().top]) : [];
+  lines.forEach((l, j) => {
+    l.el.classList.toggle('active', j === active);
+    l.el.classList.toggle('past', j < anchor && j !== active);
+    l.el.classList.toggle('near', j <= anchor && anchor - j <= 3 && (j < anchor || j === active)); // the last few bubbles
+    l.el.classList.toggle('out', j < anchor && anchor - j === 4); // the oldest one blurs away
+    l.el.style.setProperty('--d', Math.min(Math.abs(j - anchor), 6));
+  });
+  el.lyrics.firstElementChild?.classList.toggle('out', anchor >= 3); // the song card leaves once the chat gets going
+  for (const [n, before] of flip) {
+    const after = n.getBoundingClientRect().top;
+    if (before && after && before !== after) {
+      n.animate([{ transform: `translateY(${before - after}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.22,1,.36,1)' });
+    }
+  }
+  if (!(settings.style in SCROLLS) || !lines[anchor]) return;
+  const a = lines[anchor].el;
+  const em = parseFloat(getComputedStyle(el.lyrics).fontSize);
+  const y = el.view.clientHeight * SCROLLS[settings.style] - (a.offsetTop + a.offsetHeight / 2) + (gap ? em * 1.3 : 0);
+  el.lyrics.style.transform = `translateY(${y}px)`;
+}
+
+function frame(ts) {
+  const dt = Math.min(0.1, (ts - lastFrame) / 1000);
+  lastFrame = ts;
+  const t = position() + settings.offset;
+  const lines = track ? track.lines : [];
+
+  if (lines.length) {
+    let i = -1;
+    while (i + 1 < lines.length && lines[i + 1].start <= t) i++;
+    const cur = lines[i], next = lines[i + 1];
+    const active = cur && (t < cur.end + 1.5 || !next) ? i : -1;
+    const gapFrom = cur ? cur.end : 0;
+    const gap = active < 0 && next && next.start - gapFrom > 3 && next.start - t > 0.5;
+    const anchor = active >= 0 ? active : Math.min(i + 1, lines.length - 1);
+
+    const key = `${active}|${anchor}|${gap}|${settings.style}`;
+    if (key !== layoutKey) {
+      layoutKey = key;
+      layout(lines, active, anchor, gap);
+    }
+
+    el.dots.classList.toggle('show', !!gap);
+    if (gap) {
+      const g = clamp01((t - gapFrom) / (next.start - gapFrom));
+      el.dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', g > (k + 1) / 4));
+    }
+
+    let nowIdx = -1, lastSung = 0;
+    if (active >= 0) {
+      const speed = TYPE_SPEED[settings.style] || 1.5;
+      lines[active].words.forEach((w, k) => {
+        const p = clamp01((t - w.start) / Math.max(0.05, w.end - w.start));
+        const state = p >= 1 ? 'sung' : p > 0 ? 'now' : '';
+        if (state !== w.state) {
+          w.el.classList.toggle('sung', state === 'sung');
+          w.el.classList.toggle('now', state === 'now');
+          if (state === 'sung') w.el.style.setProperty('--p', 1); // Karaoke: fully filled
+          w.state = state;
+        }
+        if (state === 'sung') lastSung = k;
+        if (state === 'now') {
+          w.el.style.setProperty('--p', p.toFixed(3));
+          nowIdx = k;
+        }
+        // Typing: letters light one at a time; each newly lit letter blooms (see .c.on in style.css).
+        const n = w.chars.length;
+        const lit = state === 'sung' ? n : state === 'now' ? Math.ceil(clamp01(p * speed) * n) : 0;
+        if (lit !== w.lit) {
+          w.chars.forEach((c, j) => c.classList.toggle('on', j < lit));
+          w.lit = lit;
+        }
+      });
+    }
+    // Captions: show the group of words being sung (or just sung), and pop it in when the group changes.
+    if (active >= 0 && settings.style === 'captions') {
+      const l = lines[active], chunk = l.words[nowIdx >= 0 ? nowIdx : lastSung].chunk;
+      if (chunk !== l.chunk) {
+        l.chunk = chunk;
+        l.words.forEach((w) => w.el.classList.toggle('in', w.chunk === chunk));
+      }
+    }
+    if (nowIdx !== lastNow) {
+      if (nowIdx >= 0 && clock.playing) {
+        pulse = 1;
+        const w = lines[active].words[nowIdx];
+        if (w.kh != null) { // a keyword: the edge flashes its colour
+          root.style.setProperty('--kwc', `hsl(${w.kh} 95% 62%)`);
+          kwPulse = 1;
+        }
+      }
+      lastNow = nowIdx;
+    }
+    body.classList.toggle('gap', !!gap);
+    if (settings.style === 'constellation') Stars.frame(t, lines, active, audio, ts);
+  } else {
+    el.dots.classList.remove('show');
+    body.classList.remove('gap');
+    if (settings.style === 'constellation') Stars.frame(t, [], -1, audio, ts);
+  }
+  if (MOTION[settings.style]) motionFrame(t);
+
+  pulse = Math.max(0, pulse - dt * 2.4);
+  kwPulse = Math.max(0, kwPulse - dt * 1.6);
+  root.style.setProperty('--kwpulse', kwPulse.toFixed(3));
+  hear(dt, ts);
+  // One "energy" drives every reactive effect: the beat when we can hear it, sung words always.
+  const energy = Math.max(pulse * 0.8, audio.kick, audio.level * 0.6);
+  root.style.setProperty('--pulse', pulse.toFixed(3));
+  root.style.setProperty('--kick', audio.kick.toFixed(3));
+  root.style.setProperty('--level', audio.level.toFixed(3));
+  root.style.setProperty('--energy', energy.toFixed(3));
+  if (clock.duration) {
+    const s = Math.min(position(), clock.duration);
+    el.bar.style.transform = `scaleX(${s / clock.duration})`;
+    el.ctlBar.style.transform = `scaleY(${s / clock.duration})`;
+    el.cur.textContent = mmss(s);
+    el.dur.textContent = mmss(clock.duration);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Hearing the music ----------
+// The app asks Windows for the sound the PC is playing (loopback) and reads loudness and bass hits from it.
+const audio = { level: 0, kick: 0, fired: false, bins: null, an: null, bassAvg: 0, peak: 0.05, lastKick: 0, demoBpm: 0 };
+
+window.listen = async function listen() {
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    stream.getVideoTracks().forEach((tr) => tr.stop()); // only the sound is wanted
+    if (!stream.getAudioTracks().length) throw new Error('no audio track');
+    const ctx = new AudioContext();
+    await ctx.resume();
+    audio.an = ctx.createAnalyser();
+    audio.an.fftSize = 1024;
+    audio.an.smoothingTimeConstant = 0.55;
+    ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(audio.an);
+    audio.bins = new Uint8Array(audio.an.frequencyBinCount);
+    console.log('listening to system audio');
+    setTimeout(() => console.log(`audio check: loudest so far ${audio.peak.toFixed(3)} (0.050 means silence)`), 6000);
+  } catch (e) {
+    console.log(`system audio unavailable, effects follow the lyrics only: ${e.message}`);
+  }
+};
+
+function hear(dt, now) {
+  audio.fired = false;
+  audio.kick = Math.max(0, audio.kick - dt * 3.4);
+  if (audio.demoBpm) { // browser preview: a steady beat stands in for real audio
+    const beat = 60000 / audio.demoBpm;
+    if (now - audio.lastKick > beat) { audio.lastKick = now; audio.kick = 1; audio.fired = true; }
+    audio.level = 0.45 + 0.25 * Math.sin(now / 900);
+    return;
+  }
+  if (!audio.an) return;
+  audio.an.getByteFrequencyData(audio.bins);
+  let bass = 0, all = 0;
+  for (let i = 1; i < 7; i++) bass += audio.bins[i]; // ~40–300 Hz: kick drum and bass
+  for (let i = 1; i < 180; i++) all += audio.bins[i];
+  bass /= 6 * 255;
+  all /= 179 * 255;
+  audio.peak = Math.max(audio.peak * 0.9995, all); // slow auto-gain so quiet and loud songs both move
+  const level = clamp01(all / audio.peak);
+  audio.level += (level - audio.level) * (level > audio.level ? 0.5 : 0.08);
+  if (bass > audio.bassAvg * 1.3 && bass > 0.35 && now - audio.lastKick > 180) {
+    audio.kick = 1;
+    audio.fired = true;
+    audio.lastKick = now;
+  }
+  audio.bassAvg += (bass - audio.bassAvg) * 0.06;
+}
+
+// ---------- Album colours ----------
+const DEFAULT = { a: [268, 0.85], b: [320, 0.8] }; // paletteOf is in shared.js
+
+function setArt(url) {
+  body.classList.toggle('no-art', !url);
+  document.querySelectorAll('img[data-art]').forEach((img) => (url ? (img.src = url) : img.removeAttribute('src')));
+  motion.art = null;
+  motion.scene = null;
+  if (!url) return setPalette(DEFAULT);
+  const img = new Image();
+  img.onload = () => {
+    setPalette(paletteOf(img));
+    motion.art = img;
+    motion.scene = null;
+  };
+  img.src = url;
+}
+
+function setPalette({ a, b }) {
+  const sat = (s) => Math.round(Math.min(0.95, Math.max(0.5, s)) * 100);
+  root.style.setProperty('--a', `hsl(${a[0]} ${sat(a[1])}% 60%)`);
+  root.style.setProperty('--b', `hsl(${b[0]} ${sat(b[1])}% 60%)`);
+  root.style.setProperty('--soft', `hsl(${a[0]} ${sat(a[1])}% 84%)`);
+  root.style.setProperty('--deep', `hsl(${a[0]} ${Math.round(a[1] * 45)}% 7%)`);
+  Stars.setColor(a[0], sat(a[1]));
+  albumHue = a[0];
+  motion.palette = { a, b };
+}
+
+// ---------- Pop and Cover: motion-graphics looks drawn full screen at the screen's own size (reel.js) ----------
+// The song is prepared once (Reel.prepare) the moment its lyrics arrive; each frame is then drawn from song time.
+const MOTION = { pop: true, cover: true };
+const motion = { canvas: $('.motion'), scene: null, art: null, big: null, bigFor: '', palette: DEFAULT };
+motion.ctx = motion.canvas.getContext('2d');
+// Canvas text doesn't wait for web fonts; lay nothing out until both faces are in, or line breaks use the wrong widths.
+Promise.all([document.fonts.load('900 100px "Inter Tight"'), document.fonts.load('100px "Instrument Serif"')]).then(() => (motion.fonts = true));
+
+function motionFrame(t) {
+  const c = motion.canvas, dpr = devicePixelRatio, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  motion.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  motion.ctx.clearRect(0, 0, c.width, c.height);
+  if (!track || track.status !== 'ready' || !motion.fonts) return;
+  if (!motion.scene) {
+    if (motion.bigFor !== track.key) fetchBigCover();
+    motion.scene = Reel.prepare({ title: el.title.textContent, artist: el.artist.textContent, lines: track.lines, art: motion.big || motion.art, palette: motion.palette });
+  }
+  if (clock.duration) motion.scene.duration = clock.duration;
+  motion.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels, sharp on high-DPI screens
+  Reel.drawLook(motion.ctx, settings.style, motion.scene, t, w, h);
+}
+
+// The cover Windows shares is ~300 px; ask the app for a large one for the Cover look.
+function fetchBigCover() {
+  const key = (motion.bigFor = track.key);
+  motion.big = null;
+  window.bridge?.artwork?.({ title: el.title.textContent, artist: el.artist.textContent }).then((url) => {
+    if (!url || key !== track?.key) return;
+    const img = new Image();
+    img.onload = () => key === track?.key && ((motion.big = img), (motion.scene = null));
+    img.src = url;
+  });
+}
+
+// ---------- Clock ----------
+// Each digit is its own element so Flip can flip just the digit that changed and Blood can hang drips off each one.
+const dial = $('.dial');
+dial.querySelector('.ticks').innerHTML = Array.from({ length: 12 }, (_, i) =>
+  `<line x1="50" y1="${i % 3 ? 7 : 5}" x2="50" y2="${i % 3 ? 10 : 12}" transform="rotate(${i * 30} 50 50)"/>`).join('');
+const hands = { h: dial.querySelector('.h'), m: dial.querySelector('.m'), s: dial.querySelector('.s') };
+
+function setDigits(box, text) {
+  while (box.children.length < text.length) box.append(document.createElement('b'));
+  while (box.children.length > text.length) box.lastChild.remove();
+  [...text].forEach((ch, i) => {
+    const b = box.children[i];
+    if (b.dataset.d === ch) return;
+    b.dataset.d = ch;
+    b.textContent = ch;
+    b.classList.remove('turn');
+    void b.offsetWidth; // restart the flip
+    b.classList.add('turn');
+    if (settings.clock === 'blood') addDrips(b);
+  });
+}
+
+// Two or three drips per digit, at random spots and speeds, re-grown whenever the digit changes.
+function addDrips(b) {
+  for (let k = 0; k < 2 + (Math.random() < 0.5); k++) {
+    const i = document.createElement('i');
+    i.className = 'drip';
+    i.style.left = `${18 + Math.random() * 60}%`;
+    i.style.setProperty('--len', `${0.3 + Math.random() * 0.7}em`);
+    i.style.setProperty('--dur', `${3 + Math.random() * 5}s`);
+    i.style.animationDelay = `${-Math.random() * 4}s`;
+    b.append(i);
+  }
+}
+
+function tick() {
+  const d = new Date();
+  el.date.textContent = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const h = String(d.getHours() % 12 || 12), m = String(d.getMinutes()).padStart(2, '0');
+  setDigits(el.time.querySelector('.hh'), settings.clock === 'stacked' || settings.clock === 'flip' ? h.padStart(2, '0') : h);
+  setDigits(el.time.querySelector('.mm'), m);
+  if (settings.clock === 'blood') el.time.querySelectorAll('b').forEach((b) => b.querySelector('.drip') || addDrips(b));
+  const sec = d.getSeconds(), min = d.getMinutes() + sec / 60;
+  hands.h.setAttribute('transform', `rotate(${(d.getHours() % 12 + min / 60) * 30} 50 50)`);
+  hands.m.setAttribute('transform', `rotate(${min * 6} 50 50)`);
+  hands.s.setAttribute('transform', `rotate(${sec * 6} 50 50)`);
+}
+setInterval(tick, 1000);
+
+// ---------- Controls, settings dot and panel ----------
+// The overlay lets clicks through everywhere except these; tell the app while the pointer is over one.
+// The app reports the cursor about 20 times a second (clicks pass through us, so we can't rely on our own mouse events).
+let overHit = false, panelTimer, moveTimer;
+function pointerOver(target) {
+  const on = !!target?.closest?.('[data-hit]');
+  if (on === overHit) return;
+  overHit = on;
+  window.bridge?.send('interactive', on);
+  // The panel closes a moment after the pointer leaves it.
+  clearTimeout(panelTimer);
+  if (!on && body.classList.contains('panel-open')) panelTimer = setTimeout(() => setPanel(false), 1200);
+}
+window.bridge?.on('pointer', ({ x, y }) => pointerOver(document.elementFromPoint(x, y)));
+document.addEventListener('mousemove', (e) => {
+  pointerOver(e.target);
+  // Full screen hides the cursor until the mouse moves.
+  body.classList.add('moving');
+  clearTimeout(moveTimer);
+  moveTimer = setTimeout(() => body.classList.remove('moving'), 2200);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && settings.fullscreen) change({ fullscreen: false });
+  if (e.key === 'F11') { e.preventDefault(); change({ fullscreen: !settings.fullscreen }); }
+});
+function setPanel(open) {
+  body.classList.toggle('panel-open', open);
+  el.dot.setAttribute('aria-expanded', open);
+}
+el.dot.addEventListener('click', () => setPanel(!body.classList.contains('panel-open')));
+// One handler for every button in the controls and the panel.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.controls button, .panel button');
+  if (!b) return;
+  const seg = b.parentElement.dataset.key;
+  if (b.dataset.cmd) {
+    if (window.bridge) window.bridge.send('control', b.dataset.cmd);
+    else if (shareKey) fetch(`/control?k=${encodeURIComponent(shareKey)}&cmd=${b.dataset.cmd}`, { method: 'POST' }).catch(() => {});
+  } else if ('studio' in b.dataset) { setPanel(false); window.bridge?.send('studio'); }
+  else if ('share' in b.dataset) { setPanel(false); window.bridge?.send('share'); }
+  else if (seg) change({ [seg]: b.dataset.val });
+  else if (b.dataset.toggle) change({ [b.dataset.toggle]: !settings[b.dataset.toggle] });
+  else if (b.dataset.nudge) change({ offset: +b.dataset.nudge ? settings.offset + +b.dataset.nudge : 0 });
+});
+
+// ---------- Wiring ----------
+if (window.bridge) {
+  window.bridge.on('now', (line) => { try { onNow(JSON.parse(line)); } catch (e) { console.error(e); } });
+  window.bridge.on('settings', applySettings);
+} else if (shareKey) {
+  // Another device: follow the computer's song live over the local network.
+  root.classList.add('remote');
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('lyric-shower-look')) || {}; } catch {}
+  applySettings({ ...saved, fullscreen: false, offset: Number.isFinite(saved.offset) ? saved.offset : 0 });
+  const events = new EventSource(`/events?k=${encodeURIComponent(shareKey)}`);
+  events.onmessage = (e) => { try { onNow(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  events.onerror = () => toast("Lost the connection to the computer. Is Lyric Shower still running there, with sharing on? Retrying…");
+  events.onopen = () => el.toast.classList.remove('show');
+  document.addEventListener('fullscreenchange', () => applySettings({ fullscreen: !!document.fullscreenElement }));
+} else {
+  // Opened in a normal browser: play a demo track so the styles can be previewed (index.html?style=lens&t=60, &pause freezes it).
+  root.classList.add('demo');
+  const q = new URLSearchParams(location.search);
+  applySettings({ style: q.get('style') || 'aura', bg: q.get('bg') || 'art', clock: q.get('clock') || 'bold', clockColor: q.get('color') || 'auto' });
+  audio.demoBpm = q.has('pause') ? 0 : 171; // Blinding Lights' tempo
+  const from = +(q.get('t') || 27), started = performance.now();
+  if (q.get('art')) setArt(q.get('art'));
+  setInterval(() => onNow({
+    title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200, playing: !q.has('pause'),
+    pos: q.has('pause') ? from : from + (performance.now() - started) / 1000,
+  }), 250);
+}
+requestAnimationFrame(frame);

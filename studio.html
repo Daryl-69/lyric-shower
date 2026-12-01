@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; connect-src https://lrclib.net; img-src 'self' data: blob:; style-src 'self'; font-src 'self'">
+  <title>Lyric Shower Studio</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <main class="studio">
+    <section class="preview" aria-label="Video preview">
+      <canvas id="reel" width="1080" height="1920"></canvas>
+      <div class="transport">
+        <button id="play" class="icon" aria-label="Pause preview">
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>
+        </button>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Preview position">
+        <span id="time" class="time">0:00 / 0:00</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <header>
+        <h1>Make a lyric video</h1>
+        <p class="sub">9:16 · 1080 × 1920 · 30 fps — ready for Reels, TikTok and Shorts</p>
+      </header>
+
+      <section class="group" aria-labelledby="h-song">
+        <h2 id="h-song">Song</h2>
+        <div class="song">
+          <div class="song-art"><img id="songArt" alt=""></div>
+          <div class="song-text"><b id="songTitle">Nothing loaded</b><span id="songArtist"></span></div>
+        </div>
+        <button id="useNow" class="wide">Use the song that's playing</button>
+        <form id="search" class="search" role="search">
+          <input id="q" type="search" placeholder="Or search any song…" aria-label="Search for a song" autocomplete="off">
+          <button type="submit">Search</button>
+        </form>
+        <ul id="results" class="results"></ul>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <section class="group" aria-labelledby="h-style">
+        <h2 id="h-style">Style</h2>
+        <div class="chips styles" data-key="style">
+          <button data-val="ai"><b>✦ AI</b><span>A scene for every line, from its meaning</span></button>
+          <button data-val="pop"><b>Pop</b><span>Words spring in, stacked big</span></button>
+          <button data-val="captions"><b>Captions</b><span>Two or three words at a time</span></button>
+          <button data-val="chat"><b>Chat</b><span>Messages under a lock screen</span></button>
+          <button data-val="cover"><b>Cover</b><span>Album cover, serif lyrics</span></button>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="h-part">
+        <h2 id="h-part">Part of the song</h2>
+        <div class="chips" data-key="len">
+          <button data-val="15">15 s</button><button data-val="30">30 s</button><button data-val="60">60 s</button><button data-val="0">Whole song</button>
+        </div>
+        <label class="start">
+          <span>Starts at <b id="startLabel">0:00</b></span>
+          <input id="start" type="range" min="0" max="100" step="0.1" value="0">
+        </label>
+        <button id="chorus" class="link">Jump to the chorus</button>
+      </section>
+
+      <section class="export">
+        <button id="make" class="primary" disabled>Make video</button>
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+        <div id="result" class="result" hidden>
+          <p id="resultText"></p>
+          <button id="reveal">Show in folder</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="lyrics.js"></script>
+  <script src="shared.js"></script>
+  <script src="director.js"></script>
+  <script src="reel.js"></script>
+  <script type="module" src="studio.js"></script>
+</body>
+</html>
