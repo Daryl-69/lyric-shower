@@ -14,6 +14,7 @@ let kwPulse = 0, albumHue = 268;
 let track = null; // { key, lines, status }
 const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
 let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
+let asleep = false; // the website's preview can be held still (see the demo below)
 // How fast letters type in, as a multiple of the word's sung length (higher finishes sooner).
 const TYPE_SPEED = { aura: 1.4, lens: 1.6, kinetic: 3, captions: 3, typewriter: 1.15 };
 const SCROLLS = { aura: 0.42, karaoke: 0.5 }; // looks that scroll the whole lyric sheet, and where the current line sits
@@ -328,7 +329,8 @@ function frame(ts) {
     el.cur.textContent = mmss(s);
     el.dur.textContent = mmss(clock.duration);
   }
-  requestAnimationFrame(frame);
+  if (root.classList.contains('held')) asleep = true;
+  else requestAnimationFrame(frame);
 }
 
 // ---------- Hearing the music ----------
@@ -584,11 +586,25 @@ if (window.bridge) {
   // Plays Lyric Shower's own little song, looping, with no lyrics fetched (this page is public on the website).
   // &real plays a well-known song from LRCLIB instead, to check real word timings while developing.
   const real = q.has('real');
-  const from = +(q.get('t') || (real ? 27 : 0)), started = performance.now();
+  const from = +(q.get('t') || (real ? 27 : 0));
+  let started = performance.now(), heldAt = 0;
+  // The website runs this preview on its own page thread, so it holds the preview still while the page
+  // scrolls or the preview is off screen, and lets it carry on from the same spot afterwards.
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || typeof e.data?.hold !== 'boolean' || e.data.hold === !!heldAt) return;
+    if (e.data.hold) heldAt = performance.now();
+    else {
+      started += performance.now() - heldAt;
+      heldAt = 0;
+      if (asleep) { asleep = false; requestAnimationFrame(frame); }
+    }
+    root.classList.toggle('held', !!heldAt);
+  });
   if (q.get('art')) setArt(q.get('art'));
   const song = real ? { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200 }
     : { title: SAMPLE.title, artist: SAMPLE.artist, album: 'Demo', duration: SAMPLE.rec.duration };
   setInterval(() => {
+    if (heldAt) return;
     const t = q.has('pause') ? from : from + (performance.now() - started) / 1000;
     onNow({ ...song, playing: !q.has('pause'), pos: real ? t : t % song.duration });
   }, 250);

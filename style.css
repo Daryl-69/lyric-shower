@@ -585,3 +585,6 @@ html.demo body { background: radial-gradient(120% 120% at 70% 20%, #3a4256, #141
   .lyrics, .line, .w { transition-duration: 0s !important; }
   .drip, .clock, .clock .time, .clock .time b { animation: none !important; }
 }
+
+/* The website holds its preview still while the page scrolls. */
+.held *, .held *::before, .held *::after { animation-play-state: paused !important; }
