@@ -1,0 +1,8 @@
+node_modules
+dist
+build/helper
+__pycache__
+.playwright-mcp
+.github
+test.js
+.impeccable

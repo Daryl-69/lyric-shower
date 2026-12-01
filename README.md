@@ -5,8 +5,8 @@
 <p align="center">Lyrics that light up word by word, in time with whatever you're playing.<br>A see-through overlay for Windows and Mac, and a second screen on any iPad, phone or computer.</p>
 
 <p align="center">
-  <a href="https://github.com/Daryl-69/lyric-shower/releases/latest"><img src="docs/install-qr.png" width="200" alt="QR code: scan to open the Lyric Shower download page"></a><br>
-  <b>Scan to download</b> · or open <a href="https://github.com/Daryl-69/lyric-shower/releases/latest">the latest release</a>
+  <a href="https://lyric-shower.vercel.app"><img src="docs/install-qr.png" width="200" alt="QR code: scan to open lyric-shower.vercel.app"></a><br>
+  <b>Scan to download</b> · or visit <a href="https://lyric-shower.vercel.app">lyric-shower.vercel.app</a>
 </p>
 
 ---
@@ -19,7 +19,7 @@ Lyric Shower floats over your desktop and types out the lyrics of the song that'
 
 ## Install
 
-From [the latest release](https://github.com/Daryl-69/lyric-shower/releases/latest), or scan the QR code above:
+From [lyric-shower.vercel.app](https://lyric-shower.vercel.app) (or [the latest release](https://github.com/Daryl-69/lyric-shower/releases/latest)), or scan the QR code above:
 
 | Device | Download | First launch |
 |---|---|---|
@@ -106,7 +106,9 @@ npm start                         # run from source
 npm test                          # lyric parsing, chorus finder and scene planner
 ```
 
-Open `index.html` through any local server (for example `python -m http.server`, then `http://localhost:8000/?style=constellation&t=33`) to preview the looks with a demo song. Add `&pause` to freeze it, or `&bg=black`.
+Open `index.html` through any local server (for example `python -m http.server`, then `http://localhost:8000/?style=constellation&t=33`) to preview the looks with a demo song. Add `&pause` to freeze it, `&bg=black`, or `&sample` for the app's own demo song (no network needed).
+
+**Website:** `site/` is the page at lyric-shower.vercel.app; `vercel.json` serves it at `/` and points `/download/windows` and `/download/mac` at the current release. Deploy with `vercel deploy --prod`. After a new release, update the two download links in `vercel.json`.
 
 **Releases:** push a tag like `v1.0.1`. The [Build apps](.github/workflows/build.yml) workflow builds the Windows installer (bundling `now.py` with PyInstaller) and the Mac app on GitHub's machines and attaches both to the release. To build locally: `npm run dist:win` (needs `build/helper/now.exe`, see the workflow) or `npm run dist:mac` (on a Mac).
 

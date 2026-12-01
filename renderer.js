@@ -104,7 +104,7 @@ function newTrack(key, m) {
 
 async function loadLyrics(t, m) {
   try {
-    const rec = await findLyrics(m, getJSON);
+    const rec = m.title === SAMPLE.title && m.artist === SAMPLE.artist ? SAMPLE.rec : await findLyrics(m, getJSON);
     if (track !== t) return;
     t.lines = toLines(rec);
     t.duration = rec && rec.duration;
@@ -539,6 +539,27 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.nudge) change({ offset: +b.dataset.nudge ? settings.offset + +b.dataset.nudge : 0 });
 });
 
+// An original song for demos and the website, so they never show anyone else's lyrics.
+const SAMPLE = {
+  title: 'Afterglow', artist: 'Lyric Shower',
+  rec: { duration: 60, syncedLyrics: [
+    '[00:01.00]Turn the lights down, let the city hum',
+    '[00:05.00]Every word I never said is starting to come',
+    '[00:09.20]Out of the speakers, glowing on the glass',
+    '[00:13.20]Little silver letters as the seconds pass',
+    '[00:17.40]Oh, the night is singing back to me',
+    '[00:21.40]Every line in colour, every beat',
+    '[00:25.60]Hold on to the afterglow',
+    '[00:29.60]Words like fireflies, lighting up slow',
+    '[00:33.80]Hold on to the afterglow',
+    '[00:37.80]Every song is shining, word by word',
+    '[00:42.00]Windows open, starlight on the floor',
+    '[00:46.00]Someone singing softly through the door',
+    '[00:50.20]Hold on to the afterglow',
+    '[00:54.20]Words like fireflies, lighting up slow',
+  ].join('\n') },
+};
+
 // ---------- Wiring ----------
 if (window.bridge) {
   window.bridge.on('now', (line) => { try { onNow(JSON.parse(line)); } catch (e) { console.error(e); } });
@@ -560,11 +581,14 @@ if (window.bridge) {
   const q = new URLSearchParams(location.search);
   applySettings({ style: q.get('style') || 'aura', bg: q.get('bg') || 'art', clock: q.get('clock') || 'bold', clockColor: q.get('color') || 'auto' });
   audio.demoBpm = q.has('pause') ? 0 : 171; // Blinding Lights' tempo
-  const from = +(q.get('t') || 27), started = performance.now();
+  const from = +(q.get('t') || (q.has('sample') ? 0 : 27)), started = performance.now();
   if (q.get('art')) setArt(q.get('art'));
-  setInterval(() => onNow({
-    title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200, playing: !q.has('pause'),
-    pos: q.has('pause') ? from : from + (performance.now() - started) / 1000,
-  }), 250);
+  // &sample plays Lyric Shower's own little song (for the website), looping, with no lyrics fetched.
+  const song = q.has('sample') ? { title: SAMPLE.title, artist: SAMPLE.artist, album: 'Demo', duration: SAMPLE.rec.duration }
+    : { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', duration: 200 };
+  setInterval(() => {
+    const t = q.has('pause') ? from : from + (performance.now() - started) / 1000;
+    onNow({ ...song, playing: !q.has('pause'), pos: q.has('sample') ? t % song.duration : t });
+  }, 250);
 }
 requestAnimationFrame(frame);
