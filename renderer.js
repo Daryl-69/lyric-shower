@@ -49,6 +49,8 @@ async function getJSON(url) {
 
 function applySettings(s) {
   const recolour = 'colorWords' in s && s.colorWords !== settings.colorWords;
+  // A new look, however it was picked (keys, tray, Settings): say its name for a moment.
+  if (s.style && body.dataset.style && s.style !== body.dataset.style) toast(lookName(s.style), 1600);
   settings = { ...settings, ...s };
   body.dataset.style = settings.style;
   body.dataset.bg = settings.bg;
@@ -224,11 +226,11 @@ function setNote(text) {
   el.note.style.animation = '';
 }
 
-function toast(text) {
+function toast(text, ms = 12000) {
   el.toast.textContent = text;
   el.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 12000);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
 }
 
 // Place lines: which is active, how far each is from it, and (Aura) scroll it to 42% height.
@@ -610,7 +612,20 @@ document.addEventListener('mousemove', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && settings.fullscreen) change({ fullscreen: false });
   if (e.key === 'F11') { e.preventDefault(); change({ fullscreen: !settings.fullscreen }); }
+  // ← / → step through the looks, whenever this page has the keyboard (full screen, or another device).
+  // The volume bar keeps its own arrows while it has focus (it marks them handled).
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.defaultPrevented && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    stepLook(e.key === 'ArrowRight' ? 1 : -1);
+  }
 });
+// The looks, in the panel's order (the one place they're listed on this page).
+const lookButtons = () => [...document.querySelectorAll('.seg[data-key="style"] button')];
+const lookName = (id) => lookButtons().find((b) => b.dataset.val === id)?.textContent || id;
+function stepLook(d) {
+  const looks = lookButtons().map((b) => b.dataset.val);
+  change({ style: looks[(looks.indexOf(settings.style) + d + looks.length) % looks.length] });
+}
 function setPanel(open) {
   body.classList.toggle('panel-open', open);
   el.dot.setAttribute('aria-expanded', open);

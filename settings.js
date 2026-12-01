@@ -139,7 +139,16 @@ const ROWS = {
         h('button', { 'aria-label': t('later'), title: t('later'), on: { click: () => nudge(0.25) } }, '+')));
   },
   looks() {
-    const grid = h('div', { class: 'looks', role: 'radiogroup', 'aria-label': t('look') },
+    // Arrow keys move through the grid and pick as they go, like any radio group; only the chosen look is a Tab stop.
+    const step = (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const n = (LOOKS.indexOf(S.style) + d + LOOKS.length) % LOOKS.length;
+      set({ style: LOOKS[n] });
+      e.currentTarget.children[n].focus();
+    };
+    const grid = h('div', { class: 'looks', role: 'radiogroup', 'aria-label': t('look'), on: { keydown: step } },
       LOOKS.map((v) => h('button', { class: 'tile', role: 'radio', 'data-key': 'style', 'data-val': v,
         'data-search': `${LOOK_NAMES[v]} ${words(`d_${v}`)}`.toLowerCase(), on: { click: () => set({ style: v }) } },
         h('img', { src: `site/img/looks/${LOOK_PICS[v] || v}.webp`, alt: '', loading: 'lazy', draggable: 'false' }),
@@ -194,6 +203,7 @@ function sync() {
   document.querySelectorAll('[data-offset]').forEach((o) => (o.value = `${S.offset > 0 ? '+' : ''}${(S.offset || 0).toFixed(2)} s`));
   document.querySelectorAll('[data-reset]').forEach((b) => (b.hidden = !S.offset)); // nothing to reset at zero
   document.querySelectorAll('.look-desc').forEach((d) => (d.textContent = t(`d_${S.style}`)));
+  document.querySelectorAll('.tile').forEach((b) => (b.tabIndex = b.dataset.val === S.style ? 0 : -1));
 }
 
 function show(id) {

@@ -87,7 +87,8 @@ setx ANTHROPIC_API_KEY "your-key"     (Windows; then restart Lyric Shower)
 | Shortcut | Does |
 |---|---|
 | Ctrl+Alt+L | Show or hide the lyrics (or click the tray icon) |
-| Ctrl+Alt+S | Next look |
+| ← / → | Previous or next look, when Lyric Shower has the keyboard: full screen, the Settings window's looks, or another device |
+| Ctrl+Alt+↑ / ↓ | Previous or next look, from anywhere (Ctrl+Alt+S also works) |
 | Ctrl+Alt+B | Next background |
 | Ctrl+Alt+G | Edge glow on or off |
 | Ctrl+Alt+F | Full screen on or off (Esc also leaves it) |

@@ -387,7 +387,8 @@ function buildMenu() {
     ...Object.entries(STYLES).map(([id, label]) => ({
       label, type: 'radio', checked: settings.style === id, click: () => update({ style: id }),
     })),
-    { label: tr('m_nextStyle'), accelerator: 'Ctrl+Alt+S', click: cycleStyle },
+    { label: tr('m_prevStyle'), accelerator: 'Ctrl+Alt+Up', click: () => cycleStyle(-1) },
+    { label: tr('m_nextStyle'), accelerator: 'Ctrl+Alt+Down', click: () => cycleStyle(1) },
     { label: tr('glow'), type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) },
     { label: tr('colorWords'), type: 'checkbox', checked: settings.colorWords, click: () => update({ colorWords: !settings.colorWords }) },
     { label: tr('chrome'), type: 'checkbox', checked: settings.chrome, click: () => update({ chrome: !settings.chrome }) },
@@ -407,9 +408,9 @@ function buildMenu() {
   ]));
 }
 
-function cycleStyle() {
+function cycleStyle(d = 1) {
   const ids = Object.keys(STYLES);
-  update({ style: ids[(ids.indexOf(settings.style) + 1) % ids.length] });
+  update({ style: ids[(ids.indexOf(settings.style) + d + ids.length) % ids.length] });
 }
 
 function cycleBackground() {
@@ -489,7 +490,9 @@ else app.whenReady().then(() => {
   globalShortcut.register('Ctrl+Alt+L', () => update({ visible: !settings.visible }));
   globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
   globalShortcut.register('Ctrl+Alt+V', openStudio);
-  globalShortcut.register('Ctrl+Alt+S', cycleStyle);
+  globalShortcut.register('Ctrl+Alt+S', () => cycleStyle(1));
+  globalShortcut.register('Ctrl+Alt+Up', () => cycleStyle(-1));
+  globalShortcut.register('Ctrl+Alt+Down', () => cycleStyle(1));
   globalShortcut.register('Ctrl+Alt+G', () => update({ glow: !settings.glow }));
   globalShortcut.register('Ctrl+Alt+B', cycleBackground);
   globalShortcut.register('Ctrl+Alt+Left', () => update({ offset: settings.offset - 0.25 }));
