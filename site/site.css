@@ -286,6 +286,13 @@ main { position: relative; z-index: 1; margin-top: -36px; border-radius: 36px 36
 .art-looks span { padding: 9px 16px; border-radius: 999px; background: #fff; font-size: 15px; font-weight: 650; color: #48484d; box-shadow: 0 2px 8px -4px rgb(60 30 120 / .3); }
 .art-looks .on { background: #0b0b0c; color: #fff; }
 
+.art-settings { background: linear-gradient(160deg, #2b2448, #120d2e); }
+.art-settings img { display: block; width: 90%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 20px 34px -18px rgb(0 0 0 / .8); }
+
+.art-langs { grid-auto-flow: row; justify-items: center; align-content: center; gap: 10px; background: linear-gradient(140deg, #fff3e6, #ffeef6); }
+.art-langs span { padding: 9px 18px; border-radius: 999px; background: #fff; font-size: 17px; font-weight: 650; color: #48484d; box-shadow: 0 2px 8px -4px rgb(60 30 120 / .3); }
+.art-langs .on { background: #0b0b0c; color: #fff; }
+
 .art-clocks { grid-template-columns: repeat(3, auto); gap: 18px 28px; background: #0c0a14; color: #fff; }
 .ck { font-size: 34px; font-variant-numeric: tabular-nums; }
 .ck.bold { font-weight: 800; letter-spacing: -.03em; }

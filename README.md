@@ -11,7 +11,7 @@
 
 ---
 
-Lyric Shower floats over your desktop and types out the lyrics of the song that's playing, word by word, with the words glowing as they're sung. Clicks pass straight through it, so you can keep working underneath. It finds the song on its own:
+Lyric Shower sits on your desktop and types out the lyrics of the song that's playing, word by word, with the words glowing as they're sung. Your apps cover it like a desktop widget, or you can have it float over everything; either way clicks pass straight through. It finds the song on its own:
 
 - **Windows:** Apple Music, Spotify, YouTube Music in Chrome or Edge, or any app that shows up in the Windows volume flyout.
 - **Mac:** Apple Music and Spotify.
@@ -25,22 +25,26 @@ From [lyric-shower.vercel.app](https://lyric-shower.vercel.app) (or [the latest 
 |---|---|---|
 | **Windows** | `Lyric-Shower-Setup-x.y.z.exe` | The installer isn't code-signed, so SmartScreen may say it "protected your PC": click **More info › Run anyway**. Nothing else is needed. |
 | **Mac** | `Lyric-Shower-x.y.z-universal.dmg` (Apple silicon and Intel) | Drag it to Applications. It isn't signed with an Apple Developer certificate, so the first time, right-click it and choose **Open**. It lives in the menu bar. macOS asks once whether it may control Music and Spotify, so say OK. |
-| **iPad, iPhone, Android** | Nothing to install | On your computer, click the dot under the clock › **Show on another device** and scan the code it shows. |
+| **iPad, iPhone, Android** | Nothing to install | On your computer, open **Settings › Sharing & video › Show on another device** and scan the code it shows. |
 
 ### On an iPad or phone
 
 Phones and tablets don't let apps see what other apps are playing, so they become a second screen for your computer instead:
 
-1. On the Windows PC or Mac, click the **dot under the clock** › **Show on another device** (also in the tray menu).
+1. On the Windows PC or Mac, open **Settings › Sharing & video › Show on another device** (also in the tray menu).
 2. Scan the QR code with the iPad's camera. Both devices need to be on the same Wi-Fi.
 3. The lyrics follow the song live. The play/pause and skip buttons control the computer, and each device keeps its own look.
 4. Tap **Share › Add to Home Screen** to keep it as an app.
 
-The link includes a private key, so others on your network can't see or control your music without it. Sharing stays off until you turn it on, and you can turn it off from the tray menu. The first time, Windows may ask whether Lyric Shower may use the network: allow it on private networks.
+The link includes a private key, so others on your network can't see or control your music without it. Sharing stays off until you turn it on, and you can turn it off in **Settings › Sharing & video** or the tray menu. The first time, Windows may ask whether Lyric Shower may use the network: allow it on private networks.
+
+## Settings
+
+Click the three small lines under the clock (or **Settings…** in the tray menu). Settings opens in its own window, in the style of macOS System Settings: a sidebar of categories, a search field that finds any option, and every change shows live on the lyrics behind it.
 
 ## Looks
 
-Click the dot under the clock to choose one (or use the tray menu):
+Pick one in **Settings › Lyrics** (or from the tray menu):
 
 | Look | What it does |
 |---|---|
@@ -62,13 +66,15 @@ You can also choose:
 - **Background:** the album cover, plain black, or see-through over your desktop.
 - **Clock:** 12 styles (bold, thin, serif, stacked, outline, neon, glass, liquid glass, flip, LED dots, analog, blood drip) and 11 colours.
 - **Full screen:** the overlay becomes a normal full-screen window. Press Esc to go back.
+- **Float above other apps:** off by default, so your apps cover the lyrics like a desktop widget. Turn it on to keep them on top of everything. Full screen is always on top.
 - **Timing:** nudge the lyrics earlier or later if a song is off.
+- **Language:** English, Español, Português (Brasil), বাংলা and हिन्दी. It follows your computer, or pick one in **Settings › Language**. Lyrics always show in the language they're sung in, and Hindi and Bengali lyrics type out letter by letter without breaking.
 
 On Windows the effects follow the sound itself (loudness and bass hits). The sound is only analysed on your PC, never recorded or sent anywhere. Elsewhere, effects follow the sung words.
 
 ### Save a lyric video
 
-**Save a lyric video file** (in the panel, or Ctrl+Alt+V) makes a 9:16 video for Reels, TikTok or Shorts. It picks the chorus, lets you choose 15 s, 30 s, 60 s or the whole song, and saves a silent 1080×1920 MP4 to your Videos folder. Add the song from the app's own music library, starting where Lyric Shower tells you, so the words line up.
+**Make a lyric video** (Settings › Sharing & video, or Ctrl+Alt+V) makes a 9:16 video for Reels, TikTok or Shorts. It picks the chorus, lets you choose 15 s, 30 s, 60 s or the whole song, and saves a silent 1080×1920 MP4 to your Videos folder. Add the song from the app's own music library, starting where Lyric Shower tells you, so the words line up.
 
 Styles: **✦ AI**, **Pop**, **Captions**, **Chat** and **Cover**. In the AI style every line gets its own scene from what it's about: rain, embers, stars, hearts or falling cash, a big emoji when the line names something, and cuts that hit harder in the chorus. A built-in director plans the scenes instantly. If you set an Anthropic API key, Claude plans them from the meaning of each line instead; only the title, artist and lyric lines are sent, and each song is planned once:
 
@@ -92,7 +98,7 @@ On a Mac, Ctrl+Alt is Control+Option.
 
 ## Known limits
 
-- **Apple Music for Windows doesn't share the song position.** Lyric Shower times those songs itself from the moment each one starts. If you start it halfway through a song, nudge the timing with Ctrl+Alt+← / →; the next song lines up on its own.
+- **Some players don't share the song position** (older versions of Apple Music for Windows). Lyric Shower then times songs itself from the moment each one starts. If you start it halfway through a song, nudge the timing with Ctrl+Alt+← / →; the next song lines up on its own.
 - Lyrics show only for songs that [LRCLIB](https://lrclib.net) has with timings.
 - On a Mac, YouTube Music in a browser isn't visible, only Apple Music and Spotify. The Mac version hasn't been tested on a real Mac yet; please open an issue if something's off.
 - The overlay covers the main monitor only.
@@ -114,7 +120,8 @@ Open `index.html` through any local server (for example `python -m http.server`,
 
 **How it works:**
 - `now.py` (Windows) and `now-mac.js` (Mac) report what's playing.
-- `main.js` runs the see-through window, the tray menu and the sharing server for other devices.
+- `main.js` runs the see-through window, the tray menu, the Settings window and the sharing server for other devices.
+- `settings.html` / `settings.js` draw the Settings window; `i18n.js` holds the interface in every language.
 - `lyrics.js` finds timed lyrics on LRCLIB.
 - `renderer.js` lights the words, listens for the beat and takes colours from the cover.
 - `stars.js` draws the Stars look, and `reel.js` draws Pop, Cover and the videos.

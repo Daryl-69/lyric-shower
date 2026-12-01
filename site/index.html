@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyric Shower: lyrics that light up, word by word</title>
-  <meta name="description" content="Lyric Shower floats over your desktop and lights up the lyrics of whatever you're playing, word by word. Free for Windows and Mac, with your iPad or phone as a second screen.">
+  <meta name="description" content="Lyric Shower sits on your desktop and lights up the lyrics of whatever you're playing, word by word. Free for Windows and Mac, with your iPad or phone as a second screen.">
   <meta property="og:title" content="Lyric Shower">
   <meta property="og:description" content="Lyrics that light up, word by word, in time with whatever you're playing. Free for Windows and Mac.">
   <meta property="og:image" content="https://lyric-shower.vercel.app/build/icon.png">
@@ -12,7 +12,7 @@
   <link rel="icon" href="/build/icon.png">
   <link rel="apple-touch-icon" href="/build/icon.png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/site/site.css?v=5">
+  <link rel="stylesheet" href="/site/site.css?v=6">
 </head>
 <body>
   <!-- ---------- The story: a pinned stage that plays as you scroll (without JS or with reduced motion, it lies flat) ---------- -->
@@ -26,7 +26,7 @@
 
       <nav class="top">
         <a class="brand" href="#top"><img src="/build/icon.png" alt="" width="28" height="28"><span>Lyric Shower</span></a>
-        <a class="news" href="#looks"><b>New</b> Pop and Cover looks <span aria-hidden="true">·</span> <span class="news-more">Drawn for any screen</span></a>
+        <a class="news" href="#looks"><b>New</b> Settings, Mac style <span aria-hidden="true">·</span> <span class="news-more">In five languages</span></a>
       </nav>
 
       <!-- 1. The opening: the headline sings, then asks which computer -->
@@ -71,7 +71,7 @@
 
       <!-- 3. The laptop, with what it does and the download -->
       <div class="copy c-laptop">
-        <div class="side l"><p class="big">Floats over<br>everything.</p><p class="small">Clicks go straight through to whatever's underneath.</p></div>
+        <div class="side l"><p class="big">Lives on your<br>desktop.</p><p class="small">Or floats over every app, if you like. Clicks go straight through either way.</p></div>
         <div class="side r downloads" data-downloads>
           <a class="glass solid" href="/download/windows" data-os="windows">Download for Windows</a>
           <a class="glass" href="/download/mac" data-os="mac">Download for Mac</a>
@@ -194,6 +194,18 @@
           <p>Each word types in with a soft glow the moment it's sung. Long notes and big words get their own colour.</p>
         </article>
         <article class="card">
+          <div class="art art-settings" aria-hidden="true"><img src="/site/img/settings.webp" alt="" width="900" height="647" loading="lazy" decoding="async"></div>
+          <h3>Settings, Mac style</h3>
+          <p>A Settings window like macOS System Settings, with search. Every change shows live on the lyrics behind it.</p>
+        </article>
+        <article class="card">
+          <div class="art art-langs" aria-hidden="true">
+            <span>English</span><span lang="es">Español</span><span lang="pt-BR">Português</span><span lang="bn" class="on">বাংলা</span><span lang="hi">हिन्दी</span>
+          </div>
+          <h3>In your language</h3>
+          <p>The app speaks five languages, and Hindi and Bengali lyrics type out letter by letter, exactly as written.</p>
+        </article>
+        <article class="card">
           <div class="art art-looks" aria-hidden="true">
             <span>Aura</span><span>Lens</span><span>Kinetic</span><span class="on">Stars</span><span>Messages</span><span>Karaoke</span><span>Captions</span><span>Terminal</span><span class="on">Pop</span><span>Cover</span>
           </div>
@@ -236,6 +248,7 @@
             <dt>Word by word</dt><dd>Timed to the singer, with a soft glow on every word.</dd>
             <dt>Colour words</dt><dd>Long notes and big words light up in their own colour.</dd>
             <dt>Timing nudges</dt><dd>A song a little early or late? Shift it a quarter second at a time.</dd>
+            <dt>Any script</dt><dd>Hindi and Bengali lyrics type out letter by letter, as written.</dd>
           </dl>
         </div>
         <div class="part" style="--k:2">
@@ -245,12 +258,14 @@
             <dt>Backgrounds</dt><dd>The album cover, plain black, or see-through over your desktop.</dd>
             <dt>Edge glow</dt><dd>A line of light round the screen, in time with the music.</dd>
             <dt>Clocks</dt><dd>Twelve styles and eleven colours, lock-screen style.</dd>
+            <dt>Settings</dt><dd>A Mac-style settings window with search.</dd>
           </dl>
         </div>
         <div class="part" style="--k:3">
           <h3 class="col-h">Anywhere</h3>
           <dl>
-            <dt>Windows and Mac</dt><dd>A see-through overlay that never gets in your way.</dd>
+            <dt>Windows and Mac</dt><dd>On your desktop behind your apps, or floating over them.</dd>
+            <dt>Five languages</dt><dd>English, Español, Português (Brasil), বাংলা and हिन्दी.</dd>
             <dt>iPad and phone</dt><dd>A second screen over your Wi-Fi, with controls.</dd>
             <dt>Full screen</dt><dd>One click turns the overlay into a full-screen lyric display.</dd>
             <dt>Lyric videos</dt><dd>Save the chorus as a video, ready to post.</dd>
@@ -274,6 +289,10 @@
         <details>
           <summary>Why does my computer warn me when I install it?</summary>
           <p>Lyric Shower isn't signed with a paid developer certificate yet. On Windows, click <b>More info</b>, then <b>Run anyway</b>. On a Mac, right-click the app the first time and choose <b>Open</b>.</p>
+        </details>
+        <details>
+          <summary>Does it work with Hindi or Bengali songs?</summary>
+          <p>Yes. Lyrics always show in the language they're sung in, and Hindi and Bengali words type out letter by letter without breaking. The app itself speaks English, Spanish, Brazilian Portuguese, Bengali and Hindi.</p>
         </details>
         <details>
           <summary>Where do the lyrics come from?</summary>
