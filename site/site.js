@@ -108,6 +108,98 @@ if (!calm) {
   document.querySelectorAll('[data-io]').forEach((s) => io.observe(s));
 }
 
+// ---------- A trail of stars behind the pointer ----------
+// Mouse and trackpad only, and not for reduced motion. One canvas over the page, drawn only while stars are
+// alive; each star is a sparkle drawn once per colour, then stamped, so a frame is a few cheap image copies.
+if (!calm && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cv = document.createElement('canvas');
+  cv.className = 'trail';
+  cv.setAttribute('aria-hidden', 'true');
+  document.body.append(cv);
+  const ctx = cv.getContext('2d');
+
+  const sparkle = ([r, g, b], glow) => {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = 64;
+    const halo = x.createRadialGradient(32, 32, 0, 32, 32, 30);
+    halo.addColorStop(0, `rgb(${r} ${g} ${b} / ${glow})`);
+    halo.addColorStop(1, `rgb(${r} ${g} ${b} / 0)`);
+    x.fillStyle = halo;
+    x.fillRect(0, 0, 64, 64);
+    x.fillStyle = `rgb(${r} ${g} ${b})`; // four points curving in to the middle
+    x.beginPath();
+    x.moveTo(32, 4);
+    x.quadraticCurveTo(35, 29, 60, 32);
+    x.quadraticCurveTo(35, 35, 32, 60);
+    x.quadraticCurveTo(29, 35, 4, 32);
+    x.quadraticCurveTo(29, 29, 32, 4);
+    x.fill();
+    x.fillStyle = '#fff';
+    x.beginPath();
+    x.arc(32, 32, 2.6, 0, Math.PI * 2);
+    x.fill();
+    return c;
+  };
+  // Bright on the night sky; deeper so they still read on the light page further down.
+  const night = [[255, 255, 255], [255, 159, 214], [143, 212, 255], [255, 211, 110]].map((c) => sparkle(c, 0.5));
+  const day = [[123, 92, 255], [224, 85, 159], [58, 155, 224], [230, 160, 40]].map((c) => sparkle(c, 0.28));
+
+  let stars = [], raf = 0, last = 0, lx = null, ly = 0, W = 0, H = 0, dpr = 1;
+  const fit = () => {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    W = innerWidth;
+    H = innerHeight;
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+  };
+  fit();
+  addEventListener('resize', fit);
+
+  function spawn(x, y) {
+    if (stars.length > 140) stars.shift();
+    const set = html.classList.contains('on-paper') ? day : night;
+    stars.push({
+      x, y, t: 0, life: 0.55 + Math.random() * 0.5,
+      vx: (Math.random() - 0.5) * 40, vy: 15 + Math.random() * 45, // a little scatter, then a slow fall
+      rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 3,
+      size: 7 + Math.random() * 10, img: set[(Math.random() * set.length) | 0],
+    });
+  }
+
+  function draw(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    stars = stars.filter((s) => (s.t += dt) < s.life);
+    for (const s of stars) {
+      const k = s.t / s.life;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 0.96;
+      s.rot += s.vr * dt;
+      const r = s.size * (1 - k * 0.7), cos = Math.cos(s.rot) * dpr, sin = Math.sin(s.rot) * dpr;
+      ctx.globalAlpha = (1 - k) * (0.7 + 0.3 * Math.sin(s.t * 28 + s.rot * 5)); // fades, twinkling
+      ctx.setTransform(cos, sin, -sin, cos, s.x * dpr, s.y * dpr);
+      ctx.drawImage(s.img, -r, -r, r * 2, r * 2);
+    }
+    raf = stars.length ? requestAnimationFrame(draw) : 0;
+  }
+
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const x = e.clientX, y = e.clientY;
+    if (lx === null) { lx = x; ly = y; return; }
+    const n = Math.min(4, Math.floor(Math.hypot(x - lx, y - ly) / 12)); // one star every 12px travelled
+    if (!n) return;
+    for (let i = 1; i <= n; i++) spawn(lx + ((x - lx) * i) / n, ly + ((y - ly) * i) / n);
+    lx = x;
+    ly = y;
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(draw); }
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => (lx = null));
+}
+
 // ---------- The story ----------
 // p runs 0 → 1 over the story's scroll length. Each element reads its own stretch of it:
 //   .00–.09 the opening lifts away · .06–.27 lyrics fly into a laptop that builds itself

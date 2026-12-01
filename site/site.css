@@ -162,7 +162,7 @@ html.cine .c-laptop { display: block; position: absolute; inset: 0; pointer-even
 html.cine .c-laptop.live .side { pointer-events: auto; }
 
 /* 4. Inside the screen: a ring of windows that turns with scroll */
-html.cine .inside { position: absolute; inset: 0; padding: 0; background: none; opacity: 0; perspective: 1700px; perspective-origin: 50% 44%; }
+html.cine .inside { position: absolute; inset: 0; padding: 0; background: none; opacity: 0; pointer-events: none; perspective: 1700px; perspective-origin: 50% 44%; }
 html.cine .inside.live { pointer-events: auto; }
 html.cine .in-sky { display: block; position: absolute; inset: 0; }
 .in-sky i { position: absolute; }
@@ -346,6 +346,12 @@ details p { margin: 0; padding: 0 4px 24px; max-width: 64ch; font-size: 16px; li
 .foot a { text-decoration: none; }
 .foot a:hover { color: var(--ink); }
 .foot p { margin: 0; }
+.credit b { font-weight: 650; color: var(--ink); }
+.credit a { color: var(--ink); text-decoration: underline; text-decoration-color: rgb(11 11 12 / .25); text-underline-offset: 3px; transition: text-decoration-color .2s; }
+.credit a:hover { text-decoration-color: currentColor; }
+
+/* The star trail behind the pointer: one canvas over everything, never in the way of a click. */
+.trail { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; pointer-events: none; }
 
 /* ---------- Arrivals below the story: a soft blur-and-rise, staggered, as each section comes into view ---------- */
 html.cine [data-io] .part {
