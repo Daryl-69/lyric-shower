@@ -43,18 +43,32 @@ jobs:
           # a CI Mac has nobody to click the prompts: clear the download flag (what "Open Anyway" does), and allow
           # Lyric Shower to ask Music what's playing (the "Allow" a user clicks on first launch)
           xattr -cr "/Applications/Lyric Shower.app"
+          # (and this CI job itself: its own scripting of Music otherwise waits on an "Allow" nobody clicks)
+          p=$$; agents=""
+          while [ "$p" -gt 1 ]; do agents="$agents $(ps -o comm= -p $p)"; p=$(ps -o ppid= -p $p | tr -d ' '); done
+          echo "job's parent processes: $agents" > out/tcc.txt
+          rows="('kTCCServiceAppleEvents','app.lyricshower.desktop',0,2,3,1,0,'com.apple.Music',0,strftime('%s','now')),
+                ('kTCCServiceAppleEvents','Electron',0,2,3,1,0,'com.apple.Music',0,strftime('%s','now'))"
+          for a in $agents /usr/bin/osascript; do
+            case "$a" in /*) rows="$rows, ('kTCCServiceAppleEvents','$a',1,2,3,1,0,'com.apple.Music',0,strftime('%s','now')),
+              ('kTCCServiceAppleEvents','$a',1,2,3,1,0,'com.apple.systemevents',0,strftime('%s','now')),
+              ('kTCCServiceAccessibility','$a',1,2,3,1,0,'UNUSED',0,strftime('%s','now'))";; esac
+          done
           for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified) VALUES
-              ('kTCCServiceAppleEvents','app.lyricshower.desktop',0,2,3,1,0,'com.apple.Music',0,strftime('%s','now')),
-              ('kTCCServiceAppleEvents','app.lyricshower.desktop',0,2,3,1,0,'com.apple.systemevents',0,strftime('%s','now')),
-              ('kTCCServiceAppleEvents','/usr/bin/osascript',1,2,3,1,0,'com.apple.Music',0,strftime('%s','now'));" || true
+            echo "--- $db" >> out/tcc.txt
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified) VALUES $rows;" >> out/tcc.txt 2>&1
+            sudo sqlite3 "$db" "SELECT client, indirect_object_identifier, auth_value FROM access WHERE service='kTCCServiceAppleEvents';" >> out/tcc.txt 2>&1
           done
 
           # a song LRCLIB has word-synced lyrics for, as a quiet tone with the right length and tags
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=200" -af volume=0.05 -c:a aac \
             -metadata title="Blinding Lights" -metadata artist="The Weeknd" -metadata album="After Hours" song.m4a
           open -a Music "$PWD/song.m4a"; sleep 12
-          osascript -e 'tell application "Music" to play' -e 'tell application "Music" to get {player state, name of current track}' > out/music.txt 2>&1 || true
+          # Music's first-run welcome sheet: press its button, then make sure the song plays
+          osascript -e 'tell application "System Events" to tell process "Music" to click button "Start Listening" of window 1' > out/music.txt 2>&1 || true
+          sleep 2
+          osascript -e 'tell application "Music" to play' -e 'tell application "Music" to get {player state, name of current track, player position}' >> out/music.txt 2>&1 || true
+          screencapture -x out/shot-00s-before-app.png
 
           # run it, and watch: screen recording, a screenshot every 10 s, CPU and memory every 2 s
           "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" > out/app-log.txt 2>&1 &
