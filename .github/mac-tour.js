@@ -128,37 +128,45 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     fs.writeFileSync(path.join(out, 'gpu.txt'), JSON.stringify(await main(`${E}.app.getGPUFeatureStatus()`), null, 1));
     fs.writeFileSync(path.join(out, 'processes.txt'), execFileSync('ps', ['-Aww', '-o', 'pid,%cpu,rss,command']).toString()
       .split('\n').filter((l, i) => i === 0 || /Lyric Shower|WindowServer/.test(l)).map((l) => l.slice(0, 220)).join('\n'));
+    // Every scene is measured at the same moment of the song (the chorus at 0:57, busy with words), so a quiet
+    // stretch of the song can't make one scene look cheaper than another: the song is moved there through the
+    // Mac's Now Playing, the way Control Center's scrubber does it.
+    const R = '/Applications/Lyric Shower.app/Contents/Resources/mediaremote';
+    const at = async (label, pg) => {
+      try { execFileSync('/usr/bin/perl', [`${R}/mediaremote-adapter.pl`, `${R}/MediaRemoteAdapter.framework`, 'seek', '57000000'], { timeout: 5000 }); } catch {}
+      await wait(3.5); await measure(label, pg);
+    };
+    // Variants of a scene, as a stylesheet the page adopts (its security policy blocks <style> tags, not these)
+    const variant = (css) => page(`(() => { const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; return 0; })()`);
+
     await set({ style: 'aura', fullscreen: false }); await wait(3);
-    for (const style of LOOKS) { await set({ style }); await wait(5); await measure(`playing, overlay: ${style}`, page); }
-    // what each layer costs: the same scene with one layer taken away (or held still) at a time
+    for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, overlay: ${style}`, page); }
+    // What each layer costs: the same scene with one layer taken away, held still, or drawn the old way
     const GLOW = ['no edge glow', '.glow-layer { display: none !important }'];
     const STILL = ['background held still', '.stage *, .glow-layer * { animation-play-state: paused !important }'];
     const LAYERS = {
-      aura: [['as is', ''], GLOW, ['edge glow not spinning', '.edge { animation-play-state: paused !important }'],
-        ['no colour blobs', '.blob { display: none !important }'], ['colour blobs not blurred', '.blob { filter: none !important }'],
-        ['no blurred cover behind', '.aura-bg img { display: none !important }'], STILL,
-        ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .player { display: none !important }']],
-      karaoke: [['as is', ''], GLOW, ['no smoke', '.smoke { display: none !important }'], ['smoke not blurred', '.smoke { filter: none !important }'],
+      aura: [['as is', ''],
+        ['old way: colour blobs blurred live', '.blob { width: 75vmax !important; background: var(--c) !important; filter: blur(90px) !important } .b1 { left: -24vmax !important; top: -30vmax !important } .b2 { right: -28vmax !important; bottom: -34vmax !important }'],
+        GLOW, ['no colour blobs', '.blob { display: none !important }'], ['no blurred cover behind', '.aura-bg img { display: none !important }'],
+        STILL, ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .player { display: none !important }'], ['as is, again', '']],
+      karaoke: [['as is', ''], ['old way: smoke blurred live', '.smoke { filter: blur(70px) !important }'], GLOW,
         ['cover not drifting', '.backdrop img { animation-play-state: paused !important }'], STILL,
-        ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .clock, .controls { display: none !important }']],
+        ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .clock, .controls { display: none !important }'], ['as is, again', '']],
     };
     for (const [look, layers] of Object.entries(LAYERS)) {
-      await set({ style: look }); await wait(4);
-      for (const [label, css] of layers) {
-        await page(`(() => { let s = document.getElementById('exp'); if (!s) { s = document.createElement('style'); s.id = 'exp'; document.head.append(s); } s.textContent = ${JSON.stringify(css)}; return 0; })()`);
-        await wait(2); await measure(`${look}: ${label}`, page);
-      }
-      await page("document.getElementById('exp')?.remove(); 0");
+      await set({ style: look }); await wait(3);
+      for (const [label, css] of layers) { await variant(css); await at(`${look}: ${label}`, page); }
+      await variant('');
     }
-    await set({ style: 'aura', bg: 'black' }); await wait(4); await measure('playing, background black', page);
-    await set({ bg: 'clear' }); await wait(4); await measure('playing, background see-through', page);
-    await set({ bg: 'art', fullscreen: true }); await wait(4);
-    for (const style of LOOKS) { await set({ style }); await wait(5); await measure(`playing, full screen: ${style}`, page); }
+    await set({ style: 'aura', bg: 'black' }); await wait(2); await at('playing, background black', page);
+    await set({ bg: 'clear' }); await wait(2); await at('playing, background see-through', page);
+    await set({ bg: 'art', fullscreen: true }); await wait(3);
+    for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, full screen: ${style}`, page); }
     await set({ style: 'lens' });
-    for (const clock of CLOCKS) { await set({ clock }); await wait(3); await measure(`playing, full screen clock: ${clock}`, page); }
+    for (const clock of CLOCKS) { await set({ clock }); await wait(1); await at(`playing, full screen clock: ${clock}`, page); }
     await set({ clock: 'bold', style: 'aura', fullscreen: false }); await wait(3);
     await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(4); shot('measure-settings-open');
-    await measure('playing, Settings window open', page);
+    await at('playing, Settings window open', page);
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
     await settings('window.close(); 0').catch(() => {}); await wait(3);
     // when nothing on screen moves with a song (no frame counting here: counting frames would make the page draw)
