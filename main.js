@@ -91,7 +91,7 @@ function startHelper() {
   };
   const fail = (why) => !quitting && onLine(JSON.stringify({ error: tr('e_cantRead', { why }) }));
   if (process.platform === 'darwin') {
-    player = require('./now-mac').startMacHelper(onLine, fail, app.getPath('userData'));
+    player = require('./now-mac').startMacHelper(onLine, fail);
     return;
   }
   const proc = app.isPackaged
@@ -434,7 +434,8 @@ else app.whenReady().then(() => {
   // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
   win.setIgnoreMouseEvents(true);
   let lastPointer = '';
-  setInterval(() => {
+  const pointerTimer = setInterval(() => {
+    if (win.isDestroyed()) return clearInterval(pointerTimer); // quitting: the window goes first (touching it then threw an error box)
     if (settings.fullscreen || !win.isVisible()) { lastPointer = ''; return; } // back as the overlay: check again
     const p = screen.getCursorScreenPoint(), b = win.getBounds();
     const at = `${p.x - b.x},${p.y - b.y}`;

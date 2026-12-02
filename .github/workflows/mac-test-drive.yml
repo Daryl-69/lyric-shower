@@ -19,7 +19,7 @@ concurrency: { group: mac-test-drive, cancel-in-progress: false } # one drive at
 jobs:
   drive:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,40 +83,26 @@ jobs:
           # what the Mac costs with the song playing and Lyric Shower not running, to compare the scenes against
           node .github/mac-tour.js out baseline > out/tour-log.txt 2>&1 || true
 
-          # run it and record the screen: a minute playing as is (with CPU use every 2 s), then the guided tour
+          # Start it, with debugging ports so mac-tour.js can steer it, and give it time to find the song's lyrics
           "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" --inspect=9229 --remote-debugging-port=9222 > out/app-log.txt 2>&1 &
+          sleep 20
+          # 1. what every scene costs, with no screen recording taking CPU from it
+          node .github/mac-tour.js out measure >> out/tour-log.txt 2>&1 || echo "measure failed" >> out/tour-log.txt
+          # 2. ten minutes on one look: does memory keep climbing?
+          node .github/mac-tour.js out soak >> out/tour-log.txt 2>&1 || echo "soak failed" >> out/tour-log.txt
+          # 3. the guided tour, recorded to watch
           ffmpeg -loglevel error -f avfoundation -capture_cursor 1 -framerate 30 -i "Capture screen 0:none" -t 900 \
             -vf "scale=1280:-2" -c:v libx264 -preset veryfast -pix_fmt yuv420p out/tour.mp4 > out/ffmpeg.txt 2>&1 &
           rec=$!
-          echo "time  cpu%(all Lyric Shower processes)  memMB  osascript-running  perl-running" > out/cpu.txt
-          for i in $(seq 1 30); do
-            sleep 2
-            ps -Ao pid,%cpu,rss,command | grep -i "Lyric Shower" | grep -v grep \
-              | awk -v t=$((i*2)) '{c+=$2; m+=$3} END {printf "%3ss  %6.1f  %6.0f", t, c, m/1024}' >> out/cpu.txt
-            printf "  %s  %s\n" "$(pgrep -x osascript | wc -l | tr -d ' ')" "$(pgrep -x perl | wc -l | tr -d ' ')" >> out/cpu.txt
-          done
-          node .github/mac-tour.js out >> out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
+          node .github/mac-tour.js out tour >> out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
           kill -INT $rec; wait $rec || true
-          pkill -f "Lyric Shower" || true
+          # 4. nothing playing at all
+          node .github/mac-tour.js out finish >> out/tour-log.txt 2>&1 || echo "finish failed" >> out/tour-log.txt
+          # 5. quit it the way macOS does (Quit, logging out and shutting down all send this), then look for an error box
           set +e
+          pkill -x "Lyric Shower"; sleep 6; screencapture -x out/zz-after-quit.png
+          pgrep -fl "Lyric Shower" > out/after-quit.txt || echo "nothing of Lyric Shower left running" > out/after-quit.txt
           grep -inE "error|exception|uncaught|fatal|crash" out/app-log.txt > out/errors.txt || echo "no errors in the app's log" > out/errors.txt
-
-          # The browser-download route: every file inside the app carries the "downloaded from the internet" mark.
-          # Does perl loading the reader straight from such an app get stopped (a warning), and does the app's
-          # unmarked copy (what now-mac.js runs) load cleanly?
-          Q=/tmp/browser-download; mkdir -p $Q
-          cp "$dmg" $Q/LS.dmg; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $Q/LS.dmg
-          hdiutil attach -quiet -nobrowse -readonly -mountpoint $Q/disk $Q/LS.dmg
-          cp -R "$Q/disk/Lyric Shower.app" $Q/; hdiutil detach -quiet $Q/disk
-          QR="$Q/Lyric Shower.app/Contents/Resources/mediaremote"
-          {
-            echo "--- files in the reader marked 'from the internet' (browser download):"; xattr -rl "$QR" | grep -c quarantine
-            echo "--- perl loading the marked reader:"; /usr/bin/perl "$QR/mediaremote-adapter.pl" "$QR/MediaRemoteAdapter.framework" get --no-artwork; echo "exit $?"
-            ditto --noqtn "$QR" $Q/unmarked
-            echo "--- files marked in the app's unmarked copy:"; xattr -rl $Q/unmarked | grep -c quarantine
-            echo "--- perl loading the unmarked copy:"; /usr/bin/perl $Q/unmarked/mediaremote-adapter.pl $Q/unmarked/MediaRemoteAdapter.framework get --no-artwork; echo "exit $?"
-          } > out/quarantine.txt 2>&1
-          sleep 4; screencapture -x out/zz-after-browser-download-test.png
           ls -la out
 
       - if: always()

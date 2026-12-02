@@ -118,7 +118,7 @@ Open `index.html` through any local server (for example `python -m http.server`,
 
 **Website:** `site/` is the page at lyric-shower.vercel.app; `vercel.json` serves it at `/` and points `/download/windows` and `/download/mac` at the current release. Deploy with `vercel deploy --prod`. After a new release, update the two download links in `vercel.json`.
 
-**Mac test drive:** the [Mac test drive](.github/workflows/mac-test-drive.yml) workflow installs the app on one of GitHub's Macs with the Terminal command, plays a song in Chrome and runs [a guided tour](.github/mac-tour.js) of every look, Settings and sharing. It publishes a screen recording, a screenshot of each step and what each scene costs (smoothness, CPU, energy, memory) to the `mac-test-drive` pre-release. Run it from the Actions tab.
+**Mac test drive:** the [Mac test drive](.github/workflows/mac-test-drive.yml) workflow installs the app on one of GitHub's Macs with the Terminal command, plays a song in Chrome and runs [a guided tour](.github/mac-tour.js) of every look, Settings and sharing. It publishes a screen recording, a screenshot of each step, what each scene costs (smoothness, CPU, energy, memory, measured with the recording off), memory over 10 minutes of playing, and whether quitting leaves any error behind, to the `mac-test-drive` pre-release. Run it from the Actions tab.
 
 **Releases:** push a tag like `v1.0.1`. The [Build apps](.github/workflows/build.yml) workflow builds the Windows installer (bundling `now.py` with PyInstaller) and the Mac app on GitHub's machines and attaches both to the release. To build locally: `npm run dist:win` (needs `build/helper/now.exe`, see the workflow) or `npm run dist:mac` (on a Mac).
 
