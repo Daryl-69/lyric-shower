@@ -51,11 +51,29 @@ jobs:
           xattr -cr "/Applications/Lyric Shower.app"
           R="/Applications/Lyric Shower.app/Contents/Resources/mediaremote"
 
-          # YouTube Music in Chrome, playing a song LRCLIB has word-synced lyrics for
+          # A song playing in Chrome, told to the Mac the way YouTube Music does it (the page's media session: title,
+          # artist, album, cover). YouTube itself asks GitHub's machines to sign in ("confirm you're not a bot"), so the
+          # page plays a quiet tone with the length and tags of a song LRCLIB has word-synced lyrics for.
+          mkdir -p player
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=200" -af volume=0.05 -c:a aac player/song.m4a
+          ffmpeg -loglevel error -f lavfi -i "gradients=s=600x600:c0=0xd81b3c:c1=0x2a0a12:d=1" -frames:v 1 player/cover.png
+          cat > player/index.html <<'HTML'
+          <!doctype html><title>Blinding Lights - player</title>
+          <body style="background:#111;color:#eee;font:24px system-ui;padding:40px">
+          <img src="cover.png" width="200"><p>Playing: Blinding Lights, The Weeknd</p>
+          <audio id="a" src="song.m4a" autoplay controls></audio>
+          <script>
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Blinding Lights', artist: 'The Weeknd',
+              album: 'After Hours', artwork: [{ src: location.origin + '/cover.png', sizes: '600x600', type: 'image/png' }] });
+            document.getElementById('a').play();
+          </script>
+          HTML
+          (cd player && python3 -m http.server 8765 > /dev/null 2>&1 &)
+          sleep 1
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
-            --user-data-dir=/tmp/chrome --autoplay-policy=no-user-gesture-required --window-size=1200,760 \
-            "https://music.youtube.com/watch?v=4NRXx6U8ABQ" > /dev/null 2>&1 &
-          sleep 25
+            --user-data-dir=/tmp/chrome --autoplay-policy=no-user-gesture-required --window-size=900,600 \
+            "http://localhost:8765/" > /dev/null 2>&1 &
+          sleep 12
           screencapture -x out/shot-00s-before-app.png
           { echo "--- what the Mac says is playing:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" get --no-artwork || true; } > out/nowplaying.txt 2>&1
 
