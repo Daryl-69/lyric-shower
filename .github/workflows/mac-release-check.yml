@@ -1,0 +1,83 @@
+# After a release is built: installs the published Mac app the way the website's Terminal command does, plays a song
+# in Chrome, and checks it reads it with no warning or error, then quits cleanly. Results are added to the
+# "mac-test-drive" pre-release page as release-check-* files. Runs after every successful release build.
+name: Mac release check
+
+on:
+  workflow_run:
+    workflows: [Build apps]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-release-check.yml']
+
+permissions:
+  contents: write # to add the results to the "mac-test-drive" pre-release
+
+concurrency: { group: mac-test-drive, cancel-in-progress: false } # shares that page with the test drive
+
+jobs:
+  check:
+    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the published app with the website's command, play a song, look, quit
+        run: |
+          set +e
+          mkdir -p out player
+          tag=$(curl -s https://api.github.com/repos/${{ github.repository }}/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')
+          ver=${tag#v}
+          # site/install-mac.sh is the script the website serves; pointed at this release's DMG on GitHub
+          LYRIC_SHOWER_DMG="https://github.com/${{ github.repository }}/releases/download/$tag/Lyric-Shower-$ver-universal.dmg" \
+            bash site/install-mac.sh > out/release-check-install.txt 2>&1
+          sleep 4; pkill -x "Lyric Shower" # the script opens it; it's started again below with its log kept
+          A="/Applications/Lyric Shower.app"
+          { echo "--- release: $tag, installed version: $(defaults read "$A/Contents/Info" CFBundleShortVersionString)"
+            echo "--- marked as downloaded from the internet (would warn): $(xattr -p com.apple.quarantine "$A" 2>/dev/null || echo no)"
+            codesign -dv "$A" 2>&1 | grep -E "^Identifier|^Signature"; } >> out/release-check-install.txt
+
+          # a song in Chrome, told to the Mac the way YouTube Music does it: a quiet tone with the length and tags of
+          # a song LRCLIB has word-synced lyrics for
+          python3 -c "
+          import wave, struct, math
+          w = wave.open('player/song.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+          w.writeframes(b''.join(struct.pack('<h', int(600 * math.sin(2 * math.pi * 220 * i / 8000))) for i in range(8000 * 200))); w.close()"
+          cp build/icon.png player/cover.png
+          cat > player/index.html <<'HTML'
+          <!doctype html><title>Blinding Lights - player</title>
+          <body style="background:#111;color:#eee;font:24px system-ui;padding:40px"><p>Playing: Blinding Lights, The Weeknd</p>
+          <audio id="a" src="song.wav" autoplay loop controls></audio>
+          <script>
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours',
+              artwork: [{ src: location.origin + '/cover.png', sizes: '512x512', type: 'image/png' }] });
+            document.getElementById('a').play();
+          </script>
+          HTML
+          (cd player && python3 -m http.server 8765 > /dev/null 2>&1 &)
+          sleep 1
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+            --user-data-dir=/tmp/chrome --autoplay-policy=no-user-gesture-required --window-size=900,600 \
+            "http://localhost:8765/" > /dev/null 2>&1 &
+          sleep 10
+
+          "$A/Contents/MacOS/Lyric Shower" > out/release-check-app-log.txt 2>&1 &
+          sleep 35
+          screencapture -x out/release-check-playing.png
+          { echo "--- Now Playing reader running: $(pgrep -f mediaremote-adapter.pl > /dev/null && echo yes || echo NO)"
+            echo "--- Lyric Shower processes:"; ps -Ao %cpu,rss,command | grep "Lyric Shower" | grep -v grep | cut -c1-160; } >> out/release-check-install.txt
+          pkill -x "Lyric Shower"; sleep 6
+          screencapture -x out/release-check-after-quit.png
+          pgrep -fl "Lyric Shower" >> out/release-check-install.txt || echo "--- after quitting: nothing of Lyric Shower left running" >> out/release-check-install.txt
+          grep -inE "error|exception|uncaught|fatal|crash|failed" out/release-check-app-log.txt > out/release-check-errors.txt \
+            || echo "no errors in the app's log" > out/release-check-errors.txt
+          ls -la out
+
+      - if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mac-test-drive
+          prerelease: true
+          make_latest: false
+          files: out/*
