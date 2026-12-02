@@ -20,7 +20,7 @@ let lastProg = '';
 // the edge glow, the clock, the controls and the word being sung. On the page root they made the browser
 // restyle every word on the lyric sheet, every frame (and re-resolve each letter's glow animation).
 const beatScopes = ['.backdrop', '.aura-bg', '.cover-wrap', '.glow-layer', '.ctl-art', '.dot', '.clock'].map($);
-const beatSet = new Map();
+const beatSet = new WeakMap(); // weak: the words of songs gone by are let go with their elements
 let beatWord = null;
 function setBeat(els, vals) {
   for (const e of els) {
