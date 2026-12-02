@@ -1,0 +1,84 @@
+# A test drive on one of GitHub's Macs, to see what a Mac user sees. It builds the DMG, installs it the way a user
+# would (open the DMG, copy the app to Applications), plays a song in Apple Music and runs Lyric Shower. It then
+# publishes a screen recording, screenshots, the app's log and its CPU use to the "mac-test-drive" pre-release.
+# Run it from the Actions tab (Mac test drive > Run workflow). It also runs when the Mac code changes.
+name: Mac test drive
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-test-drive.yml', 'now-mac.js']
+
+permissions:
+  contents: write # to publish the results as the "mac-test-drive" pre-release
+
+jobs:
+  drive:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci
+      - name: Build the DMG
+        run: npm run dist:mac -- --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - run: brew install ffmpeg
+
+      - name: Install it like a user, then drive it
+        run: |
+          set -x
+          mkdir -p out
+          sw_vers > out/mac.txt; sysctl -n machdep.cpu.brand_string >> out/mac.txt
+          # what a download looks like: the quarantine flag, and Gatekeeper's verdict on it
+          dmg=$(ls dist/*.dmg); xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$dmg"
+          hdiutil attach "$dmg" -nobrowse -mountpoint /Volumes/LS
+          cp -R "/Volumes/LS/Lyric Shower.app" /Applications/
+          hdiutil detach /Volumes/LS
+          { echo "--- Gatekeeper:"; spctl --assess --type execute -vv "/Applications/Lyric Shower.app" 2>&1
+            echo "--- signature:"; codesign -dv "/Applications/Lyric Shower.app" 2>&1
+            echo "--- architectures:"; lipo -archs "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower"; } > out/install.txt || true
+          # a CI Mac has nobody to click the prompts: clear the download flag (what "Open Anyway" does), and allow
+          # Lyric Shower to ask Music what's playing (the "Allow" a user clicks on first launch)
+          xattr -cr "/Applications/Lyric Shower.app"
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified) VALUES
+              ('kTCCServiceAppleEvents','app.lyricshower.desktop',0,2,3,1,0,'com.apple.Music',0,strftime('%s','now')),
+              ('kTCCServiceAppleEvents','app.lyricshower.desktop',0,2,3,1,0,'com.apple.systemevents',0,strftime('%s','now')),
+              ('kTCCServiceAppleEvents','/usr/bin/osascript',1,2,3,1,0,'com.apple.Music',0,strftime('%s','now'));" || true
+          done
+
+          # a song LRCLIB has word-synced lyrics for, as a quiet tone with the right length and tags
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=220:duration=200" -af volume=0.05 -c:a aac \
+            -metadata title="Blinding Lights" -metadata artist="The Weeknd" -metadata album="After Hours" song.m4a
+          open -a Music "$PWD/song.m4a"; sleep 12
+          osascript -e 'tell application "Music" to play' -e 'tell application "Music" to get {player state, name of current track}' > out/music.txt 2>&1 || true
+
+          # run it, and watch: screen recording, a screenshot every 10 s, CPU and memory every 2 s
+          "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" > out/app-log.txt 2>&1 &
+          ffmpeg -loglevel error -f avfoundation -capture_cursor 1 -framerate 30 -i "Capture screen 0:none" -t 75 \
+            -vf "scale=1280:-2" -c:v libx264 -preset veryfast -pix_fmt yuv420p out/screen.mp4 > out/ffmpeg.txt 2>&1 &
+          rec=$!
+          echo "time  cpu%(all Lyric Shower processes)  memMB  osascript-running" > out/cpu.txt
+          for i in $(seq 1 38); do
+            sleep 2
+            ps -Ao pid,%cpu,rss,command | grep -i "Lyric Shower" | grep -v grep \
+              | awk -v t=$((i*2)) '{c+=$2; m+=$3} END {printf "%3ss  %6.1f  %6.0f", t, c, m/1024}' >> out/cpu.txt
+            printf "  %s\n" "$(pgrep -x osascript | wc -l | tr -d ' ')" >> out/cpu.txt
+            [ $((i % 5)) = 0 ] && screencapture -x "out/shot-$((i*2))s.png"
+          done
+          wait $rec || true
+          pkill -f "Lyric Shower" || true
+          ls -la out
+
+      - if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mac-test-drive
+          name: Mac test drive (not a release)
+          body: Results of the latest Mac test drive, run by .github/workflows/mac-test-drive.yml. Not something to install.
+          prerelease: true
+          make_latest: false
+          files: out/*
