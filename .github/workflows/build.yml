@@ -41,7 +41,14 @@ jobs:
         with: { node-version: '22' }
       - run: npm ci
       - run: npm test
-      # Unsigned: without an Apple Developer certificate macOS asks users to confirm the first launch.
+      - name: Build the Now Playing reader (lets the Mac app see YouTube Music in browsers, Spotify, Apple Music...)
+        run: |
+          git clone -q https://github.com/ungive/mediaremote-adapter.git /tmp/mra
+          git -C /tmp/mra checkout -q 9e9dcbe4f05e322a35e818c256b3e960c3a74f28
+          cmake -S /tmp/mra -B /tmp/mra/build -DCMAKE_BUILD_TYPE=Release && cmake --build /tmp/mra/build --target MediaRemoteAdapter
+          mkdir -p build/mediaremote
+          cp -R /tmp/mra/build/MediaRemoteAdapter.framework /tmp/mra/bin/mediaremote-adapter.pl /tmp/mra/LICENSE build/mediaremote/
+      # Ad-hoc signed only: without an Apple Developer certificate macOS asks users to confirm the first launch.
       - run: npm run dist:mac -- --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - uses: actions/upload-artifact@v4

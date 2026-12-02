@@ -54,6 +54,15 @@
         }
       ],
       "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extraResources": [
+        {
+          "from": "build/mediaremote",
+          "to": "mediaremote"
+        }
+      ],
+      "x64ArchFiles": "Contents/Resources/mediaremote/**",
       "category": "public.app-category.music",
       "extendInfo": {
         "LSUIElement": true,

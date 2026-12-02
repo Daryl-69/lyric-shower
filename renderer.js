@@ -416,7 +416,7 @@ function hear(dt, now) {
 // Players hand over whatever image they have: a browser may share its own icon or a tiny video frame, and
 // Apple Music a black square. Those are swapped for the album's real cover from Apple's catalogue.
 const cover = { thumb: null, verdict: null, online: null, asked: null, key: null, app: '', shown: undefined };
-const BROWSER = /chrome|msedge|edge|firefox|308046B0AF4A39CB|brave|opera|vivaldi|arc|zen/i;
+const BROWSER = /chrome|msedge|edge|firefox|308046B0AF4A39CB|brave|opera|vivaldi|arc|zen|safari|thebrowser/i;
 
 function gotArt(url) {
   cover.thumb = url;

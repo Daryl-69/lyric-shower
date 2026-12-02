@@ -144,3 +144,17 @@ console.log('keyword colours: ok');
   console.log('shared page files: ok');
 }
 
+
+// ---------- Mac: the Now Playing stream ----------
+{
+  const { merge, position } = require('./now-mac.js');
+  let np = merge(null, { type: 'data', diff: false, payload: { title: 'Blinding Lights', artist: 'The Weeknd', playing: true, elapsedTimeMicros: 10e6, timestampEpochMicros: 1000e6, durationMicros: 200e6, playbackRate: 1, artworkData: 'AAA' } });
+  assert.strictEqual(position(np, 1002.5e3), 12.5, 'moves on from the reported moment');
+  np = merge(np, { type: 'data', diff: true, payload: { playing: false, elapsedTimeMicros: 15e6, artworkData: null } });
+  assert.strictEqual(np.title, 'Blinding Lights', 'a diff keeps what it does not mention');
+  assert.ok(!('artworkData' in np), 'null removes a key');
+  assert.strictEqual(position(np, 5000e3), 15, 'paused: stays put');
+  assert.strictEqual(position({ ...np, playing: true }, 9999e3), 200, 'never past the end');
+  assert.strictEqual(merge(np, { type: 'data', diff: false, payload: {} }), null, 'nothing playing');
+  console.log('mac now playing: ok');
+}
