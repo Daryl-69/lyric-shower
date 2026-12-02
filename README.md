@@ -14,7 +14,7 @@
 Lyric Shower sits on your desktop and types out the lyrics of the song that's playing, word by word, with the words glowing as they're sung. Your apps cover it like a desktop widget, or you can have it float over everything; either way clicks pass straight through. It finds the song on its own:
 
 - **Windows:** Apple Music, Spotify, YouTube Music in Chrome or Edge, or any app that shows up in the Windows volume flyout.
-- **Mac:** Apple Music and Spotify.
+- **Mac:** Apple Music, Spotify, YouTube Music in any browser, or anything that shows in Control Center's Now Playing.
 - **iPad, iPhone, Android or another computer:** shows whatever your Windows PC or Mac is playing, over your Wi-Fi.
 
 ## Install
@@ -24,7 +24,7 @@ From [lyric-shower.vercel.app](https://lyric-shower.vercel.app) (or [the latest 
 | Device | Download | First launch |
 |---|---|---|
 | **Windows** | `Lyric-Shower-Setup-x.y.z.exe` | The installer isn't code-signed, so SmartScreen may say it "protected your PC": click **More info › Run anyway**. Nothing else is needed. |
-| **Mac** | `Lyric-Shower-x.y.z-universal.dmg` (Apple silicon and Intel) | Drag it to Applications. It isn't signed with an Apple Developer certificate, so the first time, right-click it and choose **Open**. It lives in the menu bar. macOS asks once whether it may control Music and Spotify, so say OK. |
+| **Mac** | `Lyric-Shower-x.y.z-universal.dmg` (Apple silicon and Intel) | Easiest: open **Terminal** and paste `curl -fsSL https://lyric-shower.vercel.app/install-mac \| bash`. It installs (or updates) the app with no security warning. With the DMG instead: drag it to Applications, open it once, click **Done**, then **System Settings › Privacy & Security › Open Anyway** (it isn't signed with a paid Apple Developer certificate). It lives in the menu bar. |
 | **iPad, iPhone, Android** | Nothing to install | On your computer, open **Settings › Sharing & video › Show on another device** and scan the code it shows. |
 
 ### On an iPad or phone
@@ -102,7 +102,7 @@ On a Mac, Ctrl+Alt is Control+Option.
 - **Apple Music for Windows reports the position in whole seconds.** Lyric Shower works out where in each second the song really is, so timing is within half a second from the start of a song and within a few hundredths after about half a minute.
 - **Some players don't share the song position at all** (older versions of Apple Music for Windows). Lyric Shower then times songs itself from the moment each one starts. If you start it halfway through a song, nudge the timing with Ctrl+Alt+← / →; the next song lines up on its own.
 - Lyrics show only for songs that [LRCLIB](https://lrclib.net) has with timings.
-- On a Mac, YouTube Music in a browser isn't visible, only Apple Music and Spotify. The Mac version hasn't been tested on a real Mac yet; please open an issue if something's off.
+- On a Mac, a browser-downloaded copy asks for **Open Anyway** once, because the app isn't notarized by Apple (that needs a paid developer account). The Terminal install above skips it.
 - The overlay covers the main monitor only.
 
 ## For developers
@@ -118,10 +118,12 @@ Open `index.html` through any local server (for example `python -m http.server`,
 
 **Website:** `site/` is the page at lyric-shower.vercel.app; `vercel.json` serves it at `/` and points `/download/windows` and `/download/mac` at the current release. Deploy with `vercel deploy --prod`. After a new release, update the two download links in `vercel.json`.
 
+**Mac test drive:** the [Mac test drive](.github/workflows/mac-test-drive.yml) workflow installs the app on one of GitHub's Macs with the Terminal command, plays a song in Chrome and runs [a guided tour](.github/mac-tour.js) of every look, Settings and sharing. It publishes a screen recording, a screenshot of each step and what each scene costs (smoothness, CPU, energy, memory) to the `mac-test-drive` pre-release. Run it from the Actions tab.
+
 **Releases:** push a tag like `v1.0.1`. The [Build apps](.github/workflows/build.yml) workflow builds the Windows installer (bundling `now.py` with PyInstaller) and the Mac app on GitHub's machines and attaches both to the release. To build locally: `npm run dist:win` (needs `build/helper/now.exe`, see the workflow) or `npm run dist:mac` (on a Mac).
 
 **How it works:**
-- `now.py` (Windows) and `now-mac.js` (Mac) report what's playing.
+- `now.py` (Windows) and `now-mac.js` (Mac) report what's playing. On a Mac that's the system's Now Playing, read through [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) (BSD-3), which the build compiles and bundles.
 - `main.js` runs the see-through window, the tray menu, the Settings window and the sharing server for other devices.
 - `settings.html` / `settings.js` draw the Settings window; `i18n.js` holds the interface in every language.
 - `lyrics.js` finds timed lyrics on LRCLIB.
