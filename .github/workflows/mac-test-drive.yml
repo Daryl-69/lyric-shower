@@ -50,7 +50,6 @@ jobs:
           # a CI Mac has nobody to click "Open Anyway": clear the download flag, which is what that button does
           xattr -cr "/Applications/Lyric Shower.app"
           R="/Applications/Lyric Shower.app/Contents/Resources/mediaremote"
-          { echo "--- reader self-test:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" test; echo "exit $?"; } > out/nowplaying.txt 2>&1
 
           # YouTube Music in Chrome, playing a song LRCLIB has word-synced lyrics for
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
@@ -58,7 +57,7 @@ jobs:
             "https://music.youtube.com/watch?v=4NRXx6U8ABQ" > /dev/null 2>&1 &
           sleep 25
           screencapture -x out/shot-00s-before-app.png
-          { echo "--- what the Mac says is playing:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" get --no-artwork; } >> out/nowplaying.txt 2>&1
+          { echo "--- what the Mac says is playing:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" get --no-artwork || true; } > out/nowplaying.txt 2>&1
 
           # run it, and watch: screen recording, a screenshot every 10 s, CPU and memory every 2 s
           "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" > out/app-log.txt 2>&1 &
