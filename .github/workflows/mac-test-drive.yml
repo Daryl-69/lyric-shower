@@ -1,6 +1,7 @@
 # A test drive on one of GitHub's Macs, to see what a Mac user sees. It builds the DMG, installs it the way a user
 # would (open the DMG, copy the app to Applications), plays a song on YouTube Music in Chrome and runs Lyric Shower. It then
-# publishes a screen recording, screenshots, the app's log and its CPU use to the "mac-test-drive" pre-release.
+# publishes a screen recording of a guided tour (every look, full screen, clocks, languages, Settings, sharing),
+# a screenshot of each step, the app's log and its CPU use to the "mac-test-drive" pre-release.
 # Run it from the Actions tab (Mac test drive > Run workflow). It also runs when the Mac code changes.
 name: Mac test drive
 
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/mac-test-drive.yml', 'now-mac.js', 'package.json']
+    paths: ['.github/workflows/mac-test-drive.yml', '.github/mac-tour.js', 'now-mac.js', 'package.json']
 
 permissions:
   contents: write # to publish the results as the "mac-test-drive" pre-release
@@ -61,7 +62,7 @@ jobs:
           <!doctype html><title>Blinding Lights - player</title>
           <body style="background:#111;color:#eee;font:24px system-ui;padding:40px">
           <img src="cover.png" width="200"><p>Playing: Blinding Lights, The Weeknd</p>
-          <audio id="a" src="song.m4a" autoplay controls></audio>
+          <audio id="a" src="song.m4a" autoplay loop controls></audio>
           <script>
             navigator.mediaSession.metadata = new MediaMetadata({ title: 'Blinding Lights', artist: 'The Weeknd',
               album: 'After Hours', artwork: [{ src: location.origin + '/cover.png', sizes: '600x600', type: 'image/png' }] });
@@ -77,20 +78,20 @@ jobs:
           screencapture -x out/shot-00s-before-app.png
           { echo "--- what the Mac says is playing:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" get --no-artwork || true; } > out/nowplaying.txt 2>&1
 
-          # run it, and watch: screen recording, a screenshot every 10 s, CPU and memory every 2 s
-          "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" > out/app-log.txt 2>&1 &
-          ffmpeg -loglevel error -f avfoundation -capture_cursor 1 -framerate 30 -i "Capture screen 0:none" -t 75 \
-            -vf "scale=1280:-2" -c:v libx264 -preset veryfast -pix_fmt yuv420p out/screen.mp4 > out/ffmpeg.txt 2>&1 &
+          # run it and record the screen: a minute playing as is (with CPU use every 2 s), then the guided tour
+          "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" --inspect=9229 --remote-debugging-port=9222 > out/app-log.txt 2>&1 &
+          ffmpeg -loglevel error -f avfoundation -capture_cursor 1 -framerate 30 -i "Capture screen 0:none" -t 900 \
+            -vf "scale=1280:-2" -c:v libx264 -preset veryfast -pix_fmt yuv420p out/tour.mp4 > out/ffmpeg.txt 2>&1 &
           rec=$!
           echo "time  cpu%(all Lyric Shower processes)  memMB  osascript-running  perl-running" > out/cpu.txt
-          for i in $(seq 1 38); do
+          for i in $(seq 1 30); do
             sleep 2
             ps -Ao pid,%cpu,rss,command | grep -i "Lyric Shower" | grep -v grep \
               | awk -v t=$((i*2)) '{c+=$2; m+=$3} END {printf "%3ss  %6.1f  %6.0f", t, c, m/1024}' >> out/cpu.txt
             printf "  %s  %s\n" "$(pgrep -x osascript | wc -l | tr -d ' ')" "$(pgrep -x perl | wc -l | tr -d ' ')" >> out/cpu.txt
-            [ $((i % 5)) = 0 ] && screencapture -x "out/shot-$((i*2))s.png"
           done
-          wait $rec || true
+          node .github/mac-tour.js out > out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
+          kill -INT $rec; wait $rec || true
           pkill -f "Lyric Shower" || true
           ls -la out
 
