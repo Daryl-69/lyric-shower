@@ -259,6 +259,8 @@ function layout(lines, active, anchor, gap) {
 }
 
 function frame(ts) {
+  // 60 updates a second is plenty: a 120 Hz screen (MacBook Pro, many laptops) would otherwise double the work.
+  if (ts - lastFrame < 12) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
   lastFrame = ts;
   const t = position() + settings.offset;
@@ -359,6 +361,9 @@ function frame(ts) {
     if (el.dur.textContent !== dur) el.dur.textContent = dur;
   }
   if (root.classList.contains('held')) asleep = true;
+  // Paused or nothing playing, and every pulse has faded: nothing here moves, so look a few times a second instead
+  // of every frame (the stars keep drifting, so that look keeps its frames).
+  else if (!clock.playing && settings.style !== 'constellation' && !pulse && !kwPulse && !audio.kick) setTimeout(() => requestAnimationFrame(frame), 250);
   else requestAnimationFrame(frame);
 }
 

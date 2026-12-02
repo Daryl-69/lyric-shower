@@ -7,6 +7,7 @@
   "routes": [
     { "src": "/download/windows", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.4/Lyric-Shower-Setup-1.1.4.exe" } },
     { "src": "/download/mac", "status": 307, "headers": { "Location": "https://github.com/Daryl-69/lyric-shower/releases/download/v1.1.4/Lyric-Shower-1.1.4-universal.dmg" } },
+    { "src": "/install-mac", "dest": "/site/install-mac.sh", "headers": { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" } },
     { "src": "/", "dest": "/site/index.html" },
     { "handle": "filesystem" }
   ]

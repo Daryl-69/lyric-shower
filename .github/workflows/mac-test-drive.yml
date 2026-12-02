@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/mac-test-drive.yml', '.github/mac-tour.js', 'now-mac.js', 'package.json']
+    paths: ['.github/workflows/mac-test-drive.yml', '.github/mac-tour.js', 'now-mac.js', 'renderer.js', 'site/install-mac.sh', 'package.json']
 
 permissions:
   contents: write # to publish the results as the "mac-test-drive" pre-release
@@ -40,16 +40,17 @@ jobs:
           set -x
           mkdir -p out
           sw_vers > out/mac.txt; sysctl -n machdep.cpu.brand_string >> out/mac.txt
-          # what a download looks like: the quarantine flag, and Gatekeeper's verdict on it
-          dmg=$(ls dist/*.dmg); xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$dmg"
-          hdiutil attach "$dmg" -nobrowse -mountpoint /Volumes/LS
-          cp -R "/Volumes/LS/Lyric Shower.app" /Applications/
-          hdiutil detach /Volumes/LS
-          { echo "--- Gatekeeper:"; spctl --assess --type execute -vv "/Applications/Lyric Shower.app" 2>&1
-            echo "--- signature:"; codesign -dv "/Applications/Lyric Shower.app" 2>&1
-            echo "--- architectures:"; lipo -archs "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower"; } > out/install.txt || true
-          # a CI Mac has nobody to click "Open Anyway": clear the download flag, which is what that button does
-          xattr -cr "/Applications/Lyric Shower.app"
+          dmg=$(ls dist/*.dmg)
+          # Installed with the website's Terminal command (site/install-mac.sh), using the DMG just built
+          LYRIC_SHOWER_DMG="file://$PWD/$dmg" bash site/install-mac.sh > out/install-script.txt 2>&1
+          sleep 3; pkill -x "Lyric Shower" || true # it opens the app; the drive starts it again below, watched
+          A="/Applications/Lyric Shower.app"
+          { echo "--- marked as downloaded from the internet? (empty = no, so no warning):"; xattr -p com.apple.quarantine "$A" 2>&1
+            echo "--- signature:"; codesign -dv "$A" 2>&1
+            echo "--- architectures:"; lipo -archs "$A/Contents/MacOS/Lyric Shower"
+            # for comparison, the same app downloaded by a browser: what Gatekeeper says before "Open Anyway"
+            cp -R "$A" /tmp/browser-copy.app; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /tmp/browser-copy.app
+            echo "--- Gatekeeper, browser download:"; spctl --assess --type execute -vv /tmp/browser-copy.app 2>&1; } > out/install.txt || true
           R="/Applications/Lyric Shower.app/Contents/Resources/mediaremote"
 
           # A song playing in Chrome, told to the Mac the way YouTube Music does it (the page's media session: title,
