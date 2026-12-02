@@ -55,17 +55,15 @@ async function connect(port, pick) {
   await set({ fullscreen: true }); await say('Full screen'); await wait(4);
   for (const style of LOOKS) { await set({ style }); await wait(6); shot(`fullscreen-${style}`); }
 
-  // Clocks and their colours (full screen, Aura)
-  await set({ style: 'aura' });
+  // Clocks and their colours (full screen, Lens: Aura has no clock)
+  await set({ style: 'lens' });
   for (const clock of ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 'liquid', 'flip', 'dots', 'analog', 'blood']) {
     await set({ clock }); await say(`Clock: ${clock}`, 2); await wait(3); shot(`clock-${clock}`);
   }
   await set({ clock: 'bold' });
   for (const clockColor of ['gradient', 'rainbow', 'mint', 'auto']) { await set({ clockColor }); await say(`Clock colour: ${clockColor}`, 2); await wait(3); shot(`clock-colour-${clockColor}`); }
 
-  // Languages
-  for (const lang of ['es', 'ptBR', 'hi', 'bn']) { await set({ lang }); await wait(4); shot(`language-${lang}`); }
-  await set({ lang: 'auto', fullscreen: false }); await wait(3);
+  await set({ style: 'aura', fullscreen: false }); await wait(3);
 
   // The Settings window, page by page
   await main(`${E}.ipcMain.emit('open-settings', {}); 0`);
@@ -76,6 +74,9 @@ async function connect(port, pick) {
   }
   await settings(`document.querySelector('.page-tab[data-page="lyrics"]').click(); 0`); await wait(1);
   await settings(`document.querySelector('.tile[data-val="karaoke"]').click(); 0`); await wait(3); shot('settings-pick-karaoke');
+  // Languages: the menus, buttons and Settings change (lyrics stay in the language they're sung in)
+  for (const lang of ['es', 'ptBR', 'hi', 'bn']) { await set({ lang }); await wait(4); shot(`language-${lang}`); }
+  await set({ lang: 'auto' }); await wait(2);
   await settings('window.close(); 0').catch(() => {});
   await wait(2);
 
