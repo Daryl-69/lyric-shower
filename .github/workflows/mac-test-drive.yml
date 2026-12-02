@@ -102,7 +102,7 @@ jobs:
           set +e
           pkill -x "Lyric Shower"; sleep 6; screencapture -x out/zz-after-quit.png
           pgrep -fl "Lyric Shower" > out/after-quit.txt || echo "nothing of Lyric Shower left running" > out/after-quit.txt
-          grep -inE "error|exception|uncaught|fatal|crash" out/app-log.txt > out/errors.txt || echo "no errors in the app's log" > out/errors.txt
+          grep -inE "error|exception|uncaught|fatal|crash|failed" out/app-log.txt > out/errors.txt || echo "no errors in the app's log" > out/errors.txt
           ls -la out
 
       - if: always()

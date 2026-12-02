@@ -5,6 +5,9 @@
 # It also replaces an older copy, so running it again updates Lyric Shower.
 set -euo pipefail
 
+v=$(sw_vers -productVersion)
+if [ "${v%%.*}" -lt 12 ]; then echo "Lyric Shower needs macOS 12 (Monterey) or later. This Mac has macOS $v."; exit 1; fi
+
 url="${LYRIC_SHOWER_DMG:-https://lyric-shower.vercel.app/download/mac}"
 apps=/Applications
 [ -w "$apps" ] || { apps="$HOME/Applications"; mkdir -p "$apps"; } # not an admin account: install just for this user

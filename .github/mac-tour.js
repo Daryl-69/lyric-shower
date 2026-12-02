@@ -170,9 +170,13 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
     await settings('window.close(); 0').catch(() => {}); await wait(3);
     // when nothing on screen moves with a song (no frame counting here: counting frames would make the page draw)
-    await main(`${E}.ipcMain.emit('control', {}, 'toggle'); 0`); await wait(5); shot('measure-paused'); await measure('paused (play/pause button)');
+    // the play/pause button, as the app's controls press it: did the song really stop (and start again)?
+    const isPaused = () => page("document.body.classList.contains('paused')");
+    await main(`${E}.ipcMain.emit('control', {}, 'toggle'); 0`); await wait(5); shot('measure-paused');
+    await measure((await isPaused()) ? 'paused (play/pause button)' : 'NOT PAUSED: play/pause did nothing');
     await set({ visible: false }); await wait(4); await measure('paused, lyrics hidden');
-    await set({ visible: true }); await main(`${E}.ipcMain.emit('control', {}, 'toggle'); 0`); await wait(5); await measure('playing again', page);
+    await set({ visible: true }); await main(`${E}.ipcMain.emit('control', {}, 'toggle'); 0`); await wait(5);
+    await measure((await isPaused()) ? 'NOT PLAYING AGAIN: play/pause did nothing' : 'playing again', page);
   }
 
   if (stage === 'soak') {

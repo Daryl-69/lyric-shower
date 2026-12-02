@@ -158,12 +158,28 @@ function startAdapter(dir, emit, fallback) {
     }));
   }
 
-  // The speaker volume isn't part of Now Playing; asking for it needs no permission.
+  // The speaker volume isn't part of Now Playing; asking for it needs no permission. It starts a small process, so
+  // only while something is playing (the volume bar shows only then).
   const readVol = () => osa(['-e', 'output volume of (get volume settings)']).then((v) => { if (v !== 'missing value') vol = +v / 100; }).catch(() => {});
   const timer = setInterval(tick, 400);
-  const volTimer = setInterval(readVol, 2000);
+  const volTimer = setInterval(() => np && readVol(), 4000);
   readVol();
   start();
+
+  // A command for the player. MediaRemote first checks the player says it takes that command; when the check fails
+  // (players can be slow to say), send it anyway once, and leave a line in the log either way.
+  function send(id, force = false) {
+    const p = run(['send', String(id), ...(force ? ['--force'] : [])]);
+    let err = '';
+    p.stdout.resume();
+    p.stderr.on('data', (d) => (err += d));
+    p.on('error', () => {});
+    p.on('exit', (code) => {
+      if (code === 0) return;
+      console.error(`now playing: command ${id} failed (${err.trim() || `exit ${code}`})${force ? '' : '; sending it anyway'}`);
+      if (!force) send(id, true);
+    });
+  }
 
   return {
     command(cmd) {
@@ -171,7 +187,7 @@ function startAdapter(dir, emit, fallback) {
         vol = Math.min(1, Math.max(0, +cmd.slice(4)));
         return osa(['-e', `set volume output volume ${Math.round(vol * 100)}`]).catch(() => {});
       }
-      if (COMMANDS[cmd]) run(['send', String(COMMANDS[cmd])]).on('error', () => {});
+      if (COMMANDS[cmd]) send(COMMANDS[cmd]);
     },
     stop() { stopped = true; clearInterval(timer); clearInterval(volTimer); proc?.kill(); },
   };
