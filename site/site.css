@@ -404,9 +404,12 @@ html.cine [data-io].in .part { opacity: 1; translate: 0 0; scale: 1; filter: non
   .art-words .kw2 { color: #8fd4ff; }
 }
 
-/* The Mac install command: one click selects all of it, ready to copy */
-.fine code, details code {
-  font: .92em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  padding: .12em .45em; border-radius: 6px; background: rgb(127 127 127 / .16);
-  user-select: all; overflow-wrap: anywhere;
-}
+/* The Mac install command: one line to copy into Terminal (no "can't be verified" warning that way) */
+.mac-install { margin: 16px 0 0 6px; max-width: 35rem; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.mac-install p { margin: 0 0 8px; }
+.get-card .mac-install { margin: 22px auto 0; }
+.cmd { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 12px; border-radius: 12px; background: rgb(0 0 0 / .05); border: 1px solid var(--line); text-align: left; }
+.cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); user-select: all; }
+.cmd .copy { flex: none; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font: 600 12px var(--sans); cursor: pointer; transition: background-color .2s; }
+.cmd .copy:hover { background: #2a2a2e; }
+details code { font: .92em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .12em .45em; border-radius: 6px; background: rgb(127 127 127 / .16); overflow-wrap: anywhere; }

@@ -19,6 +19,7 @@ const guess = mobile ? null : /Mac/.test(navigator.platform || ua) ? 'mac' : 'wi
 
 // Every pair of download buttons puts this system first and makes it the strong one.
 function order(os) {
+  document.querySelectorAll('.mac-install').forEach((e) => (e.hidden = os !== 'mac')); // the Terminal route is Mac only
   document.querySelectorAll('[data-downloads]').forEach((box) => {
     const first = box.querySelector(`[data-os="${os}"]`), other = box.querySelector(`[data-os="${os === 'mac' ? 'windows' : 'mac'}"]`);
     box.prepend(first);
@@ -351,3 +352,11 @@ if (!calm) {
   p = target;
   render();
 }
+
+// The Mac install command: Copy puts it on the clipboard (or selects it, where the clipboard isn't allowed).
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  const code = b.previousElementSibling;
+  try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(code); b.textContent = 'Press ⌘C'; }
+  setTimeout(() => (b.textContent = 'Copy'), 1800);
+}));

@@ -12,7 +12,7 @@
   <link rel="icon" href="/build/icon.png">
   <link rel="apple-touch-icon" href="/build/icon.png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/site/site.css?v=6">
+  <link rel="stylesheet" href="/site/site.css?v=7">
 </head>
 <body>
   <!-- ---------- The story: a pinned stage that plays as you scroll (without JS or with reduced motion, it lies flat) ---------- -->
@@ -135,7 +135,10 @@
           </a>
         </div>
         <p class="fine part" style="--k:5">Free. No account, no ads, no tracking.</p>
-        <p class="fine part mac-cmd" style="--k:5">On a Mac, skip the security warning: paste <code>curl -fsSL https://lyric-shower.vercel.app/install-mac | bash</code> into Terminal.</p>
+        <div class="mac-install part" style="--k:5">
+          <p>On a Mac, install from <b>Terminal</b> instead and there's no security warning:</p>
+          <div class="cmd"><code>curl -fsSL https://lyric-shower.vercel.app/install-mac | bash</code><button class="copy" type="button" data-copy>Copy</button></div>
+        </div>
         <p class="fine mobile-note" hidden>On an iPad or phone? Lyric Shower runs on your computer and shows its lyrics here too: install it there, then choose <b>Show on another device</b>. <button class="share" type="button" hidden>Send this page to my computer</button></p>
       </div>
 
@@ -326,6 +329,10 @@
             Download for Mac
           </a>
         </div>
+        <div class="mac-install">
+          <p>On a Mac, install from <b>Terminal</b> instead and there's no security warning:</p>
+          <div class="cmd"><code>curl -fsSL https://lyric-shower.vercel.app/install-mac | bash</code><button class="copy" type="button" data-copy>Copy</button></div>
+        </div>
         <p class="fine">Windows 10 or 11 · macOS 12 or later, Apple silicon or Intel · Version 1.1.4</p>
       </div>
     </section>
@@ -341,6 +348,6 @@
     <p>© 2026 Lyric Shower.</p>
   </footer>
 
-  <script src="/site/site.js?v=5"></script>
+  <script src="/site/site.js?v=6"></script>
 </body>
 </html>
