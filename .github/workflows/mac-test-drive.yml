@@ -9,10 +9,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/mac-test-drive.yml', '.github/mac-tour.js', 'now-mac.js', 'renderer.js', 'site/install-mac.sh', 'package.json']
+    paths: ['.github/workflows/mac-test-drive.yml', '.github/mac-tour.js', 'now-mac.js', 'main.js', 'renderer.js', 'site/install-mac.sh', 'package.json']
 
 permissions:
   contents: write # to publish the results as the "mac-test-drive" pre-release
+
+concurrency: { group: mac-test-drive, cancel-in-progress: false } # one drive at a time: they share one results page
 
 jobs:
   drive:
@@ -78,6 +80,8 @@ jobs:
           sleep 12
           screencapture -x out/shot-00s-before-app.png
           { echo "--- what the Mac says is playing:"; /usr/bin/perl "$R/mediaremote-adapter.pl" "$R/MediaRemoteAdapter.framework" get --no-artwork || true; } > out/nowplaying.txt 2>&1
+          # what the Mac costs with the song playing and Lyric Shower not running, to compare the scenes against
+          node .github/mac-tour.js out baseline > out/tour-log.txt 2>&1 || true
 
           # run it and record the screen: a minute playing as is (with CPU use every 2 s), then the guided tour
           "/Applications/Lyric Shower.app/Contents/MacOS/Lyric Shower" --inspect=9229 --remote-debugging-port=9222 > out/app-log.txt 2>&1 &
@@ -91,9 +95,28 @@ jobs:
               | awk -v t=$((i*2)) '{c+=$2; m+=$3} END {printf "%3ss  %6.1f  %6.0f", t, c, m/1024}' >> out/cpu.txt
             printf "  %s  %s\n" "$(pgrep -x osascript | wc -l | tr -d ' ')" "$(pgrep -x perl | wc -l | tr -d ' ')" >> out/cpu.txt
           done
-          node .github/mac-tour.js out > out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
+          node .github/mac-tour.js out >> out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
           kill -INT $rec; wait $rec || true
           pkill -f "Lyric Shower" || true
+          set +e
+          grep -inE "error|exception|uncaught|fatal|crash" out/app-log.txt > out/errors.txt || echo "no errors in the app's log" > out/errors.txt
+
+          # The browser-download route: every file inside the app carries the "downloaded from the internet" mark.
+          # Does perl loading the reader straight from such an app get stopped (a warning), and does the app's
+          # unmarked copy (what now-mac.js runs) load cleanly?
+          Q=/tmp/browser-download; mkdir -p $Q
+          cp "$dmg" $Q/LS.dmg; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $Q/LS.dmg
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint $Q/disk $Q/LS.dmg
+          cp -R "$Q/disk/Lyric Shower.app" $Q/; hdiutil detach -quiet $Q/disk
+          QR="$Q/Lyric Shower.app/Contents/Resources/mediaremote"
+          {
+            echo "--- files in the reader marked 'from the internet' (browser download):"; xattr -rl "$QR" | grep -c quarantine
+            echo "--- perl loading the marked reader:"; /usr/bin/perl "$QR/mediaremote-adapter.pl" "$QR/MediaRemoteAdapter.framework" get --no-artwork; echo "exit $?"
+            ditto --noqtn "$QR" $Q/unmarked
+            echo "--- files marked in the app's unmarked copy:"; xattr -rl $Q/unmarked | grep -c quarantine
+            echo "--- perl loading the unmarked copy:"; /usr/bin/perl $Q/unmarked/mediaremote-adapter.pl $Q/unmarked/MediaRemoteAdapter.framework get --no-artwork; echo "exit $?"
+          } > out/quarantine.txt 2>&1
+          sleep 4; screencapture -x out/zz-after-browser-download-test.png
           ls -la out
 
       - if: always()

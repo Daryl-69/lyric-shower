@@ -93,7 +93,10 @@ function change(patch) {
 function onNow(m) {
   if ('art' in m) return gotArt(m.art);
   if (m.error) return toast(m.error);
-  if (!m.title) return body.classList.add('idle');
+  if (!m.title) {
+    clock.playing = false; // nothing to follow: the frame loop rests (see the end of frame())
+    return body.classList.add('idle');
+  }
   body.classList.remove('idle');
 
   const key = `${m.title}\u0000${m.artist}`;

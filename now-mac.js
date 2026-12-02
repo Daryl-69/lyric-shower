@@ -4,7 +4,7 @@
 // mediaremote-adapter (BSD-3, built in CI into Resources/mediaremote): since macOS 15.4 only Apple's own programs may
 // read Now Playing, so it runs inside /usr/bin/perl, which may. Without it (running from source) the app falls back
 // to asking Apple Music and Spotify through scripting (osascript), which asks the user to allow it once.
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -177,9 +177,25 @@ function startAdapter(dir, emit, fallback) {
   };
 }
 
-function startMacHelper(emit, onError) {
-  const dir = ADAPTER_DIRS.find((d) => fs.existsSync(path.join(d, 'mediaremote-adapter.pl')));
-  if (!dir) return startScriptHelper(emit, onError);
+// A browser-downloaded app carries the "downloaded from the internet" mark on every file inside it. perl loading a
+// marked reader can make macOS show a "can't be verified" warning for that file too, so the reader runs from a
+// copy without the mark (ditto --noqtn), refreshed at each start, in the app's own folder.
+function unmarked(dir, cacheDir) {
+  if (!cacheDir) return dir;
+  const copy = path.join(cacheDir, 'mediaremote');
+  try {
+    execFileSync('/usr/bin/ditto', ['--noqtn', dir, copy], { timeout: 10000 });
+    return copy;
+  } catch (e) {
+    console.error(`now playing reader: couldn't copy it (${e.message.split('\n')[0]}); running it from the app`);
+    return dir;
+  }
+}
+
+function startMacHelper(emit, onError, cacheDir) {
+  const found = ADAPTER_DIRS.find((d) => fs.existsSync(path.join(d, 'mediaremote-adapter.pl')));
+  if (!found) return startScriptHelper(emit, onError);
+  const dir = unmarked(found, cacheDir);
   let helper = null;
   const adapter = startAdapter(dir, emit, () => (helper = startScriptHelper(emit, onError)));
   return { command: (cmd) => (helper || adapter).command(cmd), stop: () => { adapter.stop(); helper?.stop(); } };

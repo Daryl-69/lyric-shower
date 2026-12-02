@@ -91,7 +91,7 @@ function startHelper() {
   };
   const fail = (why) => !quitting && onLine(JSON.stringify({ error: tr('e_cantRead', { why }) }));
   if (process.platform === 'darwin') {
-    player = require('./now-mac').startMacHelper(onLine, fail);
+    player = require('./now-mac').startMacHelper(onLine, fail, app.getPath('userData'));
     return;
   }
   const proc = app.isPackaged
@@ -433,9 +433,13 @@ else app.whenReady().then(() => {
   // Clicks fall through to the desktop, except over the controls and settings dot (the page says when).
   // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
   win.setIgnoreMouseEvents(true);
+  let lastPointer = '';
   setInterval(() => {
-    if (settings.fullscreen || !win.isVisible()) return;
+    if (settings.fullscreen || !win.isVisible()) { lastPointer = ''; return; } // back as the overlay: check again
     const p = screen.getCursorScreenPoint(), b = win.getBounds();
+    const at = `${p.x - b.x},${p.y - b.y}`;
+    if (at === lastPointer) return; // a still mouse needs no new hit test (each one makes the page work out its layout)
+    lastPointer = at;
     send('pointer', { x: p.x - b.x, y: p.y - b.y });
   }, 50);
   ipcMain.on('interactive', (_e, on) => {

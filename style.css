@@ -601,3 +601,14 @@ html.demo body { background: radial-gradient(120% 120% at 70% 20%, #3a4256, #141
 
 /* The website holds its preview still while the page scrolls. */
 .held *, .held *::before, .held *::after { animation-play-state: paused !important; }
+
+/* Nothing animates where it can't be seen. An endless animation keeps the page redrawing 60 times a second even at
+   opacity 0 (and one that animates a colour or an angle restyles its element every frame), so each one is paused
+   while its layer is hidden: the whole scene with nothing playing, the edge glow when it's off, each background
+   outside the looks that show it, the clock in Aura or with the clock off, and the gap dots between gaps. */
+body.idle :is(.stage, .glow-layer) *,
+body:not(.glow) .glow-layer *,
+body:is([data-style="aura"], :not([data-bg="art"])) .backdrop *,
+body:is(:not([data-style="aura"]), :not([data-bg="art"])) .aura-bg *,
+body:is([data-style="aura"], :not(.chrome)) :is(.clock, .clock *),
+.dots:not(.show) i { animation-play-state: paused !important; }
