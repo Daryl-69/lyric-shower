@@ -7,9 +7,7 @@ on:
   workflow_run:
     workflows: [Build apps]
     types: [completed]
-  push:
-    branches: [main]
-    paths: ['.github/workflows/mac-release-check.yml']
+  workflow_dispatch:
 
 permissions:
   contents: write # to add the results to the "mac-test-drive" pre-release
@@ -18,7 +16,7 @@ concurrency: { group: mac-test-drive, cancel-in-progress: false } # shares that 
 
 jobs:
   check:
-    if: github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -75,9 +73,5 @@ jobs:
           ls -la out
 
       - if: always()
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: mac-test-drive
-          prerelease: true
-          make_latest: false
-          files: out/*
+        run: gh release upload mac-test-drive out/* --clobber # added next to the test drive's files
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
