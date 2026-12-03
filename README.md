@@ -59,14 +59,16 @@ Pick one in **Settings › Lyrics** (or from the tray menu):
 | **Pop** | Huge bold words spring in one by one, keywords in colour, a bar sweeping under the sung word. |
 | **Cover** | The album cover on the left; serif lines come into focus letter by letter on the right. |
 
-Everywhere, longer words and held notes get their own colour, taken from the song's cover (its corner of the colour wheel; every colour when there's no cover), and the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left (the cover with a ring showing how far into the song you are, previous, play/pause, next, and a volume slider for your speakers: drag it, click it, scroll over it or use the arrow keys).
+Everywhere, longer words and held notes get their own colour, taken from the song's cover (its corner of the colour wheel; every colour when there's no cover), and on Windows the edge of the screen glows with the music. Outside Aura the screen is laid out like a lock screen: date and clock at the top, music controls down the left (the cover with a ring showing how far into the song you are, previous, play/pause, next, and a volume slider for your speakers: drag it, click it, scroll over it or use the arrow keys).
 
 You can also choose:
 
-- **Background:** the album cover, plain black, or see-through over your desktop.
+- **Background:** the album cover, plain black, or (on Windows) see-through over your desktop.
 - **Clock:** 12 styles (bold, thin, serif, stacked, outline, neon, glass, liquid glass, flip, LED dots, analog, blood drip) and 11 colours. **Automatic** blends the cover's colours, or cycles through every colour when there's no cover.
-- **Full screen:** the overlay becomes a normal full-screen window. Press Esc to go back.
+- **Full screen** (Windows): the overlay becomes a normal full-screen window. Press Esc to go back.
 - **Float above other apps:** off by default, so your apps cover the lyrics like a desktop widget. Turn it on to keep them on top of everything. Full screen is always on top.
+
+**On a Mac** the lyrics show in a window of their own instead of over the whole screen: move it, resize it, minimise it, or float it above your other apps. Closing it hides it; the menu-bar icon or Ctrl+Option+L brings it back. There's no full screen, edge glow or see-through background, and the background holds still while the lyrics play, so it stays light on the Mac (a full-screen layer redrawn 60 times a second made a fanless MacBook overheat).
 - **Timing:** nudge the lyrics earlier or later if a song is off.
 - **Language:** English, Español, Português (Brasil), বাংলা and हिन्दी. It follows your computer, or pick one in **Settings › Language**. Lyrics always show in the language they're sung in, and Hindi and Bengali lyrics type out letter by letter without breaking.
 
@@ -90,8 +92,8 @@ setx ANTHROPIC_API_KEY "your-key"     (Windows; then restart Lyric Shower)
 | ← / → | Previous or next look, when Lyric Shower has the keyboard: full screen, the Settings window's looks, or another device |
 | Ctrl+Alt+↑ / ↓ | Previous or next look, from anywhere (Ctrl+Alt+S also works) |
 | Ctrl+Alt+B | Next background |
-| Ctrl+Alt+G | Edge glow on or off |
-| Ctrl+Alt+F | Full screen on or off (Esc also leaves it) |
+| Ctrl+Alt+G | Edge glow on or off (Windows) |
+| Ctrl+Alt+F | Full screen on or off, Windows (Esc also leaves it) |
 | Ctrl+Alt+V | Save a lyric video file |
 | Ctrl+Alt+← / → | Lyrics 0.25 s earlier or later |
 

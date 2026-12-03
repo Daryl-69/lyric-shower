@@ -4,10 +4,11 @@
 //
 // Usage: node mac-tour.js <output folder> <stage>
 //   baseline  the Mac with the song playing and Lyric Shower not running, to compare against
-//   measure   every look, full screen, clocks, backgrounds, paused and hidden: smoothness, CPU, energy, memory
+//   measure   that the Mac's lyrics window behaves like one, then every look in it, clocks, backgrounds, paused and
+//             hidden: smoothness, CPU, energy, memory
 //             (run with no screen recording, which would take CPU from what's being measured)
 //   soak      10 minutes playing one look, sampling memory every 30 s: does it keep climbing?
-//   tour      the guided tour to watch (recorded): every look, full screen, clocks, Settings, languages, sharing
+//   tour      the guided tour to watch (recorded): every look, clocks, Settings, languages, sharing
 //   finish    nothing playing at all (closes Chrome), measured
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
@@ -136,35 +137,25 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
       try { execFileSync('/usr/bin/perl', [`${R}/mediaremote-adapter.pl`, `${R}/MediaRemoteAdapter.framework`, 'seek', '57000000'], { timeout: 5000 }); } catch {}
       await wait(3.5); await measure(label, pg);
     };
-    // Variants of a scene, as a stylesheet the page adopts (its security policy blocks <style> tags, not these)
-    const variant = (css) => page(`(() => { const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; return 0; })()`);
+    // The Mac's lyrics window: what it is, and that it behaves like one
+    const W = `${E}.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))`;
+    const windowState = async () => ({
+      ...(await main(`(() => { const w = ${W}; return { bounds: w.getBounds(), visible: w.isVisible(), destroyed: w.isDestroyed(), onTop: w.isAlwaysOnTop(), fullScreen: w.isFullScreen() }; })()`)),
+      page: await page("({ windowed: document.body.classList.contains('windowed'), glow: document.body.classList.contains('glow'), glowLayer: getComputedStyle(document.querySelector('.glow-layer')).display, blobMoving: getComputedStyle(document.querySelector('.blob')).animationName })"),
+    });
+    const checks = { atStart: await windowState() };
+    await set({ fullscreen: true }); await wait(2); checks.afterAskingForFullScreen = await windowState();
+    await main(`${W}.close(); 0`); await wait(2); checks.afterCloseButton = await windowState(); // hides it, the app keeps running
+    await set({ visible: true }); await wait(2); checks.afterShowingAgain = await windowState();
+    fs.writeFileSync(path.join(out, 'window-checks.json'), JSON.stringify(checks, null, 1));
+    shot('measure-window');
 
-    await set({ style: 'aura', fullscreen: false }); await wait(3);
-    for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, overlay: ${style}`, page); }
-    // What each layer costs: the same scene with one layer taken away, held still, or drawn the old way
-    const GLOW = ['no edge glow', '.glow-layer { display: none !important }'];
-    const STILL = ['background held still', '.stage *, .glow-layer * { animation-play-state: paused !important }'];
-    const LAYERS = {
-      aura: [['as is', ''],
-        ['old way: colour blobs blurred live', '.blob { width: 75vmax !important; background: var(--c) !important; filter: blur(90px) !important } .b1 { left: -24vmax !important; top: -30vmax !important } .b2 { right: -28vmax !important; bottom: -34vmax !important }'],
-        GLOW, ['no colour blobs', '.blob { display: none !important }'], ['no blurred cover behind', '.aura-bg img { display: none !important }'],
-        STILL, ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .player { display: none !important }'], ['as is, again', '']],
-      karaoke: [['as is', ''], ['old way: smoke blurred live', '.smoke { filter: blur(70px) !important }'], GLOW,
-        ['cover not drifting', '.backdrop img { animation-play-state: paused !important }'], STILL,
-        ['lyrics only', '.aura-bg, .backdrop, .glow-layer, .clock, .controls { display: none !important }'], ['as is, again', '']],
-    };
-    for (const [look, layers] of Object.entries(LAYERS)) {
-      await set({ style: look }); await wait(3);
-      for (const [label, css] of layers) { await variant(css); await at(`${look}: ${label}`, page); }
-      await variant('');
-    }
-    await set({ style: 'aura', bg: 'black' }); await wait(2); await at('playing, background black', page);
-    await set({ bg: 'clear' }); await wait(2); await at('playing, background see-through', page);
-    await set({ bg: 'art', fullscreen: true }); await wait(3);
-    for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, full screen: ${style}`, page); }
-    await set({ style: 'lens' });
-    for (const clock of CLOCKS) { await set({ clock }); await wait(1); await at(`playing, full screen clock: ${clock}`, page); }
-    await set({ clock: 'bold', style: 'aura', fullscreen: false }); await wait(3);
+    await set({ style: 'aura' }); await wait(3);
+    for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, window: ${style}`, page); }
+    await set({ style: 'aura', bg: 'black' }); await wait(2); await at('playing, window: background black', page);
+    await set({ bg: 'art', style: 'lens' }); // Aura has no clock
+    for (const clock of CLOCKS) { await set({ clock }); await wait(1); await at(`playing, window clock: ${clock}`, page); }
+    await set({ clock: 'bold', style: 'aura' }); await wait(3);
     await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(4); shot('measure-settings-open');
     await at('playing, Settings window open', page);
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
@@ -180,11 +171,12 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
   }
 
   if (stage === 'soak') {
-    // 10 minutes in the everyday setting (Aura over the desktop, playing): memory and CPU every 30 s, and the
-    // lyrics page's own JavaScript memory and element count, to tell a leak from caches settling
-    await set({ style: 'aura', fullscreen: false, visible: true }); await wait(3);
+    // 10 minutes in the everyday setting (Aura in its window, playing): memory and CPU every 30 s, and the lyrics
+    // page's own JavaScript memory and element count, to tell a leak from caches settling. The steady CPU here is
+    // what decides whether a fanless MacBook warms up.
+    await set({ style: 'aura', visible: true }); await wait(3);
     const f = path.join(out, 'soak.txt');
-    fs.writeFileSync(f, '10 minutes playing, Aura over the desktop. Memory as Activity Monitor shows it.\n\n'
+    fs.writeFileSync(f, '10 minutes playing, Aura in its window. Memory as Activity Monitor shows it.\n\n'
       + ' time | memory MB (main  gpu pages) | page JS MB  elements | CPU%\n');
     const t0 = Date.now();
     for (let i = 0; i <= 20; i++) {
@@ -198,14 +190,11 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
   }
 
   if (stage === 'tour') {
-    await set({ style: 'aura', fullscreen: false, bg: 'art', visible: true }); await wait(4);
-    shot('overlay-aura');
-    for (const style of LOOKS.slice(1)) { await set({ style }); await wait(6); shot(`overlay-${style}`); }
+    await set({ style: 'aura', bg: 'art', visible: true }); await wait(4);
+    shot('window-aura');
+    for (const style of LOOKS.slice(1)) { await set({ style }); await wait(6); shot(`window-${style}`); }
     await set({ style: 'aura', bg: 'black' }); await say('Background: black'); await wait(5); shot('background-black');
-    await set({ bg: 'clear' }); await say('Background: see-through'); await wait(5); shot('background-see-through');
     await set({ bg: 'art' }); await wait(2);
-    await set({ fullscreen: true }); await say('Full screen'); await wait(4);
-    for (const style of LOOKS) { await set({ style }); await wait(5); shot(`fullscreen-${style}`); }
     await set({ style: 'lens' }); // Aura has no clock
     for (const clock of CLOCKS) { await set({ clock }); await say(`Clock: ${clock}`, 2); await wait(3); shot(`clock-${clock}`); }
     await set({ clock: 'bold' });

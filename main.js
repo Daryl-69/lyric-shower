@@ -43,6 +43,10 @@ const SETTABLE = {
 };
 
 let win, tray, player, studio, shareWin, settingsWin, quitting = false;
+// On a Mac the lyrics live in a normal window: no see-through layer over the whole screen, no full-screen mode and no
+// edge glow. A full-screen layer redrawn 60 times a second overheated a fanless MacBook; a window redraws only itself.
+const windowed = process.platform === 'darwin';
+const backgrounds = () => Object.keys(BACKGROUNDS).filter((id) => !(windowed && id === 'clear')); // see-through needs the overlay
 let playing = null, playingArt = null, savedVideo = null; // what the helper last reported, for the studio
 const studioOpen = () => studio && !studio.isDestroyed();
 const send = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v);
@@ -52,11 +56,12 @@ const tr = (key, vars) => I18N.t(ui(), key, vars);
 // What the pages are told: the saved settings plus the language to show them in.
 const view = () => ({ ...settings, ui: ui(), locale: app.getLocale() });
 function sendSettings() {
-  send('settings', view());
+  send('settings', windowed ? { ...view(), windowed, fullscreen: false, glow: false } : view());
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', view());
 }
 
 function update(patch) {
+  if (windowed) patch.fullscreen = false;
   if (patch.fullscreen) patch.visible = true;
   if (patch.visible === false) patch.fullscreen = false;
   const modeChanged = ['fullscreen', 'float'].some((k) => k in patch && patch[k] !== settings[k]);
@@ -68,18 +73,24 @@ function update(patch) {
   if (modeChanged) applyMode();
   if (!settings.visible || studioOpen()) win.hide();
   else if (settings.fullscreen) { win.show(); win.focus(); }
-  else if (!win.isVisible()) win.showInactive(); // showing again would lift it above the app in use
+  else if (!win.isVisible()) windowed ? reveal() : win.showInactive(); // the overlay: showing again would lift it above the app in use
   buildMenu();
 }
+// The Mac's window, brought to the front (a menu-bar app isn't the active app until it asks)
+const reveal = () => { win.show(); app.focus({ steal: true }); };
 
 // Overlay: clicks fall through to the desktop except over the controls. Full screen: a normal window that takes the mouse and keys.
 // On top of other apps only in full screen or when set to float; otherwise it sits on the desktop like a widget
 // and the apps in use cover it. Settings and the sharing window follow, so they're never stuck under it.
+// The Mac's window floats like any floating window (the overlay's level is above even full-screen apps).
 const onTop = () => settings.fullscreen || settings.float;
+const topLevel = windowed ? 'floating' : 'screen-saver';
 function applyMode() {
-  win.setFocusable(settings.fullscreen);
-  win.setIgnoreMouseEvents(!settings.fullscreen);
-  for (const w of [win, settingsWin, shareWin]) if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop(), 'screen-saver');
+  if (!windowed) {
+    win.setFocusable(settings.fullscreen);
+    win.setIgnoreMouseEvents(!settings.fullscreen);
+  }
+  for (const w of [win, settingsWin, shareWin]) if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop(), topLevel);
 }
 
 // What's playing: Apple scripting on a Mac (now-mac.js); on Windows a small helper reading the media session
@@ -142,7 +153,7 @@ function openStudio() {
   win.hide();
   studio.on('closed', () => {
     studio = null;
-    if (settings.visible) { win.showInactive(); win.setBounds(screen.getPrimaryDisplay().bounds); }
+    if (settings.visible) { win.showInactive(); if (!windowed) win.setBounds(screen.getPrimaryDisplay().bounds); }
   });
 }
 
@@ -313,7 +324,7 @@ async function openShare() {
   shareWin = new BrowserWindow({
     width: 440, height: 640, resizable: false, title: tr('s_window'), backgroundColor: '#0c0a10', autoHideMenuBar: true,
   });
-  shareWin.setAlwaysOnTop(onTop(), 'screen-saver'); // above the overlay when that's on top
+  shareWin.setAlwaysOnTop(onTop(), topLevel); // above the lyrics when they're on top
   shareWin.loadFile('share.html', { query: { url, qr, lang: ui() } });
 }
 
@@ -333,7 +344,7 @@ function openSettings() {
     backgroundColor: glassWindows ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#f2f2f2',
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'settings-preload.js') },
   });
-  settingsWin.setAlwaysOnTop(onTop(), 'screen-saver'); // above the overlay when that's on top
+  settingsWin.setAlwaysOnTop(onTop(), topLevel); // above the lyrics when they're on top
   settingsWin.loadFile('settings.html');
   settingsWin.once('ready-to-show', () => settingsWin.show());
 }
@@ -378,7 +389,7 @@ function buildMenu() {
     { label: tr('m_settings'), click: openSettings },
     { type: 'separator' },
     { label: tr('visible'), type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
-    { label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
+    ...(windowed ? [] : [{ label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) }]),
     { label: tr('float'), type: 'checkbox', checked: settings.float, click: () => update({ float: !settings.float }) },
     { label: tr('m_video'), accelerator: 'Ctrl+Alt+V', click: openStudio },
     { label: tr('m_shareOpen'), click: openShare },
@@ -389,10 +400,10 @@ function buildMenu() {
     })),
     { label: tr('m_prevStyle'), accelerator: 'Ctrl+Alt+Up', click: () => cycleStyle(-1) },
     { label: tr('m_nextStyle'), accelerator: 'Ctrl+Alt+Down', click: () => cycleStyle(1) },
-    { label: tr('glow'), type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) },
+    ...(windowed ? [] : [{ label: tr('glow'), type: 'checkbox', checked: settings.glow, accelerator: 'Ctrl+Alt+G', click: () => update({ glow: !settings.glow }) }]),
     { label: tr('colorWords'), type: 'checkbox', checked: settings.colorWords, click: () => update({ colorWords: !settings.colorWords }) },
     { label: tr('chrome'), type: 'checkbox', checked: settings.chrome, click: () => update({ chrome: !settings.chrome }) },
-    { label: tr('p_background'), submenu: Object.keys(BACKGROUNDS).map((id) => ({
+    { label: tr('p_background'), submenu: backgrounds().map((id) => ({
       label: tr(`bg_${id}`), type: 'radio', checked: settings.bg === id, click: () => update({ bg: id }),
     })) },
     { label: tr('m_nextBg'), accelerator: 'Ctrl+Alt+B', click: cycleBackground },
@@ -414,7 +425,7 @@ function cycleStyle(d = 1) {
 }
 
 function cycleBackground() {
-  const ids = Object.keys(BACKGROUNDS);
+  const ids = backgrounds();
   update({ bg: ids[(ids.indexOf(settings.bg) + 1) % ids.length] });
 }
 
@@ -424,27 +435,37 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   // shortcut: primary display only; add a window per screen.getAllDisplays() if you want lyrics on every monitor.
   const { bounds } = screen.getPrimaryDisplay();
-  win = new BrowserWindow({
+  win = new BrowserWindow(windowed ? {
+    // the Mac: an ordinary window, opaque (nothing behind it to blend), with the traffic lights over the lyrics
+    width: 960, height: 600, minWidth: 480, minHeight: 320, show: false, title: 'Lyric Shower',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 14 }, fullscreenable: false, backgroundColor: '#0d0a14',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  } : {
     ...bounds, transparent: true, frame: false, resizable: false, movable: false,
     skipTaskbar: true, focusable: false, hasShadow: false, show: false,
     backgroundColor: '#00000000',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  // Clicks fall through to the desktop, except over the controls and settings dot (the page says when).
-  // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
-  win.setIgnoreMouseEvents(true);
-  let lastPointer = '';
-  const pointerTimer = setInterval(() => {
-    if (win.isDestroyed()) return clearInterval(pointerTimer); // quitting: the window goes first (touching it then threw an error box)
-    if (settings.fullscreen || !win.isVisible()) { lastPointer = ''; return; } // back as the overlay: check again
-    const p = screen.getCursorScreenPoint(), b = win.getBounds();
-    const at = `${p.x - b.x},${p.y - b.y}`;
-    if (at === lastPointer) return; // a still mouse needs no new hit test (each one makes the page work out its layout)
-    lastPointer = at;
-    send('pointer', { x: p.x - b.x, y: p.y - b.y });
-  }, 50);
+  if (windowed) {
+    // the close button hides the window; the menu-bar icon (or Ctrl+Option+L) brings it back
+    win.on('close', (e) => { if (!quitting) { e.preventDefault(); update({ visible: false }); } });
+  } else {
+    // Clicks fall through to the desktop, except over the controls and settings dot (the page says when).
+    // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
+    win.setIgnoreMouseEvents(true);
+    let lastPointer = '';
+    const pointerTimer = setInterval(() => {
+      if (win.isDestroyed()) return clearInterval(pointerTimer); // quitting: the window goes first (touching it then threw an error box)
+      if (settings.fullscreen || !win.isVisible()) { lastPointer = ''; return; } // back as the overlay: check again
+      const p = screen.getCursorScreenPoint(), b = win.getBounds();
+      const at = `${p.x - b.x},${p.y - b.y}`;
+      if (at === lastPointer) return; // a still mouse needs no new hit test (each one makes the page work out its layout)
+      lastPointer = at;
+      send('pointer', { x: p.x - b.x, y: p.y - b.y });
+    }, 50);
+  }
   ipcMain.on('interactive', (_e, on) => {
-    if (!settings.fullscreen) win.setIgnoreMouseEvents(!on);
+    if (!settings.fullscreen && !windowed) win.setIgnoreMouseEvents(!on);
   });
   ipcMain.on('set', (_e, patch) => {
     const ok = Object.fromEntries(Object.entries(patch || {}).filter(([k, v]) => SETTABLE[k] && SETTABLE[k](v)));
@@ -454,7 +475,7 @@ else app.whenReady().then(() => {
   ipcMain.on('share', openShare);
   ipcMain.on('open-settings', openSettings);
   ipcMain.on('settings-act', settingsAction);
-  ipcMain.handle('settings-get', () => ({ ...view(), version: app.getVersion(), platform: process.platform, glass: glassWindows }));
+  ipcMain.handle('settings-get', () => ({ ...view(), version: app.getVersion(), platform: process.platform, glass: glassWindows, windowed }));
   ipcMain.handle('now-playing', () => playing && { ...playing, art: playingArt });
   ipcMain.handle('artwork', (_e, meta) => artwork(meta).catch(() => null));
   ipcMain.handle('direct', (_e, req) => direct(req).catch((e) => ({ error: e.message })));
@@ -464,10 +485,7 @@ else app.whenReady().then(() => {
     if (playerCommand(cmd)) player?.command(cmd);
   });
   applyMode();
-  if (process.platform === 'darwin') {
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); // follow the user across Spaces and full-screen apps
-    app.dock?.hide(); // a menu-bar app: the tray icon is its home
-  }
+  if (process.platform === 'darwin') app.dock?.hide(); // a menu-bar app: the tray icon is its home
 
   // Let the page hear what the PC is playing (Windows loopback), so effects move with the beat.
   // Only the audio is analysed, in the page, and nothing is recorded or sent anywhere.
@@ -481,8 +499,11 @@ else app.whenReady().then(() => {
   win.loadFile('index.html');
   win.webContents.on('did-finish-load', () => {
     sendSettings();
-    if (settings.visible) win.showInactive();
-    win.setBounds(screen.getPrimaryDisplay().bounds); // Windows trims a window taller than the work area when it's created; cover the whole screen
+    if (windowed) { if (settings.visible) reveal(); }
+    else {
+      if (settings.visible) win.showInactive();
+      win.setBounds(screen.getPrimaryDisplay().bounds); // Windows trims a window taller than the work area when it's created; cover the whole screen
+    }
     // Hearing the PC's sound (loopback) only exists on Windows; elsewhere effects follow the lyrics.
     if (process.platform === 'win32') win.webContents.executeJavaScript('window.listen && listen()', true); // true = a user gesture
   });
@@ -493,12 +514,12 @@ else app.whenReady().then(() => {
   buildMenu();
 
   globalShortcut.register('Ctrl+Alt+L', () => update({ visible: !settings.visible }));
-  globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
+  if (!windowed) globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
   globalShortcut.register('Ctrl+Alt+V', openStudio);
   globalShortcut.register('Ctrl+Alt+S', () => cycleStyle(1));
   globalShortcut.register('Ctrl+Alt+Up', () => cycleStyle(-1));
   globalShortcut.register('Ctrl+Alt+Down', () => cycleStyle(1));
-  globalShortcut.register('Ctrl+Alt+G', () => update({ glow: !settings.glow }));
+  if (!windowed) globalShortcut.register('Ctrl+Alt+G', () => update({ glow: !settings.glow }));
   globalShortcut.register('Ctrl+Alt+B', cycleBackground);
   globalShortcut.register('Ctrl+Alt+Left', () => update({ offset: settings.offset - 0.25 }));
   globalShortcut.register('Ctrl+Alt+Right', () => update({ offset: settings.offset + 0.25 }));

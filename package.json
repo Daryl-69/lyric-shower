@@ -1,7 +1,7 @@
 {
   "name": "lyric-shower",
   "productName": "Lyric Shower",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "private": true,
   "description": "Word-by-word synced lyrics for whatever your computer is playing, as a see-through overlay on Windows and macOS, and on any device on the same Wi-Fi.",
   "author": "Lyric Shower",

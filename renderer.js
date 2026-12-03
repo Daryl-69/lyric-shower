@@ -61,6 +61,7 @@ function applySettings(s) {
   tick();
   body.classList.toggle('glow', settings.glow);
   body.classList.toggle('chrome', settings.chrome);
+  body.classList.toggle('windowed', !!settings.windowed); // the Mac's window (see style.css)
   if (settings.style !== 'constellation') Stars.clear();
   track?.lines.forEach((l) => (l.chunk = -1)); // Captions re-picks its word group
   if (recolour) render();
