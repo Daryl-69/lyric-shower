@@ -246,7 +246,7 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
   if (stage === 'fullscreen') {
     const W = `${E}.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))`;
     const state = async () => ({
-      ...(await main(`(() => { const w = ${W}, d = ${E}.screen.getDisplayMatching(w.getBounds()); return { bounds: w.getBounds(), display: d.bounds, visible: w.isVisible(), fullScreen: w.isFullScreen(), onTop: w.isAlwaysOnTop() }; })()`)),
+      ...(await main(`(() => { const w = ${W}, d = ${E}.screen.getDisplayMatching(w.getBounds()); return { bounds: w.getBounds(), content: w.getContentBounds(), display: d.bounds, visible: w.isVisible(), fullScreen: w.isFullScreen(), onTop: w.isAlwaysOnTop() }; })()`)),
       page: await page(`({ fullscreen: document.body.classList.contains('fullscreen'), windowed: document.body.classList.contains('windowed'),
         dragStrip: getComputedStyle(document.querySelector('.drag')).display, pointer: getComputedStyle(document.body).cursor,
         fullScreenButton: getComputedStyle(document.querySelector('.controls [data-toggle="fullscreen"]')).display })`),
@@ -316,8 +316,11 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     await set({ offset: 1.25 }); await wait(2);
     lines.push(`timing set to +1.25 s on the computer, the phone follows by: ${await phone('hostOffset')} s`);
     await set({ offset: 0 }); await wait(1);
-    const [appFrames, phoneFrames] = await Promise.all([page(`(${FRAMES})(3000)`), phone(`(${FRAMES})(3000)`)]);
-    lines.push(`drawing, app:   ${JSON.stringify(appFrames)}`, `drawing, phone: ${JSON.stringify(phoneFrames)}`);
+    // one at a time, so they don't share the Mac's graphics while measured
+    lines.push(`drawing, app:   ${JSON.stringify(await page(`(${FRAMES})(3000)`))}`);
+    lines.push(`drawing, phone (edge glow off, its default): ${JSON.stringify(await phone(`(${FRAMES})(3000)`))}`);
+    await phone("change({ glow: true }); 0"); await wait(2);
+    lines.push(`drawing, phone (edge glow on): ${JSON.stringify(await phone(`(${FRAMES})(3000)`))}`);
     lines.push('', "the phone page's console:", ...(log.length ? log : ['(nothing)']));
     lines.push('', `proxy settings: ${execFileSync('scutil', ['--proxy']).toString().replace(/\s+/g, ' ')}`);
     fs.writeFileSync(path.join(out, 'share-sync.txt'), lines.join('\n') + '\n');

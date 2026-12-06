@@ -744,7 +744,8 @@ if (window.bridge) {
   root.classList.add('remote');
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('lyric-shower-look')) || {}; } catch {}
-  applySettings({ ...saved, fullscreen: false, offset: Number.isFinite(saved.offset) ? saved.offset : 0 });
+  // The edge glow redraws the whole screen every frame: off unless this device turned it on, so a phone keeps time
+  applySettings({ glow: false, ...saved, fullscreen: false, offset: Number.isFinite(saved.offset) ? saved.offset : 0 });
   const events = new EventSource(`/events?k=${encodeURIComponent(shareKey)}`);
   events.onmessage = (e) => { try { onNow(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   events.onerror = () => toast(say('n_lost'));

@@ -1,7 +1,8 @@
 # A test drive on one of GitHub's Macs, to see what a Mac user sees. It builds the DMG, installs it the way a user
 # would (open the DMG, copy the app to Applications), plays a song on YouTube Music in Chrome and runs Lyric Shower. It then
-# publishes a screen recording of a guided tour (every look in the Mac's window, clocks, languages, Settings, sharing),
-# a screenshot of each step, the app's log and its CPU use to the "mac-test-drive" pre-release.
+# publishes a screen recording of a guided tour (every look in the Mac's window, full screen, clocks, languages, Settings,
+# sharing), a screenshot of each step, the app's log, its CPU use, the full-screen checks and a check of the sharing link
+# (a second Chrome standing in for a phone) to the "mac-test-drive" pre-release.
 # Run it from the Actions tab (Mac test drive > Run workflow). It also runs when the Mac code changes.
 name: Mac test drive
 
@@ -19,7 +20,7 @@ concurrency: { group: mac-test-drive, cancel-in-progress: false } # one drive at
 jobs:
   drive:
     runs-on: macos-latest
-    timeout-minutes: 55
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,15 +91,18 @@ jobs:
           node .github/mac-tour.js out measure >> out/tour-log.txt 2>&1 || echo "measure failed" >> out/tour-log.txt
           # 2. ten minutes on one look: does memory keep climbing?
           node .github/mac-tour.js out soak >> out/tour-log.txt 2>&1 || echo "soak failed" >> out/tour-log.txt
-          # 3. the guided tour, recorded to watch
+          # 3. the Mac's own full screen, however it's asked for; then the sharing link, opened by a second Chrome as the phone
+          node .github/mac-tour.js out fullscreen >> out/tour-log.txt 2>&1 || echo "fullscreen failed" >> out/tour-log.txt
+          node .github/mac-tour.js out share >> out/tour-log.txt 2>&1 || echo "share failed" >> out/tour-log.txt
+          # 4. the guided tour, recorded to watch
           ffmpeg -loglevel error -f avfoundation -capture_cursor 1 -framerate 30 -i "Capture screen 0:none" -t 900 \
             -vf "scale=1280:-2" -c:v libx264 -preset veryfast -pix_fmt yuv420p out/tour.mp4 > out/ffmpeg.txt 2>&1 &
           rec=$!
           node .github/mac-tour.js out tour >> out/tour-log.txt 2>&1 || echo "tour failed" >> out/tour-log.txt
           kill -INT $rec; wait $rec || true
-          # 4. nothing playing at all
+          # 5. nothing playing at all
           node .github/mac-tour.js out finish >> out/tour-log.txt 2>&1 || echo "finish failed" >> out/tour-log.txt
-          # 5. quit it the way macOS does (Quit, logging out and shutting down all send this), then look for an error box
+          # 6. quit it the way macOS does (Quit, logging out and shutting down all send this), then look for an error box
           set +e
           pkill -x "Lyric Shower"; sleep 6; screencapture -x out/zz-after-quit.png
           pgrep -fl "Lyric Shower" > out/after-quit.txt || echo "nothing of Lyric Shower left running" > out/after-quit.txt
