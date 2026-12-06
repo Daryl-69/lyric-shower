@@ -13,6 +13,7 @@ let settings = { style: 'aura', glow: true, bg: 'art', colorWords: true, chrome:
 let kwPulse = 0, kwHues = keywordHues(null); // keyword colours: the cover's, or every colour
 let track = null; // { key, lines, status }
 const clock = { base: 0, at: 0, playing: false, lastPos: null, duration: 0 };
+let hostOffset = 0; // another device: the computer's lyric timing, which that device's own nudges add to
 let layoutKey = '', lastNow = -1, pulse = 0, lastFrame = 0, chipTimer, toastTimer;
 let asleep = false; // the website's preview can be held still (see the demo below)
 let lastProg = '';
@@ -92,6 +93,7 @@ function change(patch) {
 }
 
 function onNow(m) {
+  if ('offset' in m) { hostOffset = Number(m.offset) || 0; return; } // the timing set on the computer suits every screen showing its song
   if ('art' in m) return gotArt(m.art);
   if (m.error) return toast(m.error);
   if (!m.title) {
@@ -267,7 +269,7 @@ function frame(ts) {
   if (ts - lastFrame < 12) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
   lastFrame = ts;
-  const t = position() + settings.offset;
+  const t = position() + settings.offset + hostOffset;
   const lines = track ? track.lines : [];
 
   if (lines.length) {
@@ -425,6 +427,9 @@ function hear(dt, now) {
 // Players hand over whatever image they have: a browser may share its own icon or a tiny video frame, and
 // Apple Music a black square. Those are swapped for the album's real cover from Apple's catalogue.
 const cover = { thumb: null, verdict: null, online: null, asked: null, key: null, app: '', shown: undefined };
+// The app finds them; another device asks the computer for the one it found, so both show the same cover.
+const lookUpCover = window.bridge?.artwork || (shareKey && ((meta) => fetch(`/artwork?k=${encodeURIComponent(shareKey)}&${new URLSearchParams(meta)}`)
+  .then((r) => (r.ok ? r.text() : '')).then((url) => url || null, () => null)));
 const BROWSER = /chrome|msedge|edge|firefox|308046B0AF4A39CB|brave|opera|vivaldi|arc|zen|safari|thebrowser/i;
 
 function gotArt(url) {
@@ -444,9 +449,9 @@ function pickArt() {
   if (!v) return; // still looking at it
   if (v === 'good' && !BROWSER.test(cover.app)) return showArt(cover.thumb);
   showArt(v === 'bad' ? null : cover.thumb); // a weak one stands in while a real cover is found
-  if (!track || cover.asked === cover.key || !window.bridge?.artwork) return;
+  if (!track || cover.asked === cover.key || !lookUpCover) return;
   const key = (cover.asked = cover.key);
-  window.bridge.artwork({ title: el.title.textContent, artist: el.artist.textContent }).then((url) => {
+  lookUpCover({ title: el.title.textContent, artist: el.artist.textContent }).then((url) => {
     if (!url || cover.key !== key) return;
     cover.online = url;
     showArt(url);

@@ -65,10 +65,10 @@ You can also choose:
 
 - **Background:** the album cover, plain black, or (on Windows) see-through over your desktop.
 - **Clock:** 12 styles (bold, thin, serif, stacked, outline, neon, glass, liquid glass, flip, LED dots, analog, blood drip) and 11 colours. **Automatic** blends the cover's colours, or cycles through every colour when there's no cover.
-- **Full screen** (Windows): the overlay becomes a normal full-screen window. Press Esc to go back.
+- **Full screen:** on Windows the overlay becomes a normal full-screen window; on a Mac it’s the Mac’s own full screen, in a space of its own (the green button does it too). Press Esc to go back.
 - **Float above other apps:** off by default, so your apps cover the lyrics like a desktop widget. Turn it on to keep them on top of everything. Full screen is always on top.
 
-**On a Mac** the lyrics show in a window of their own instead of over the whole screen: move it, resize it, minimise it, or float it above your other apps. Closing it hides it; the menu-bar icon or Ctrl+Option+L brings it back. There's no full screen, edge glow or see-through background, and the background holds still while the lyrics play, so it stays light on the Mac (a full-screen layer redrawn 60 times a second made a fanless MacBook overheat).
+**On a Mac** the lyrics show in a window of their own instead of over the whole screen: move it, resize it, minimise it, or float it above your other apps. Closing it hides it; the menu-bar icon or Ctrl+Option+L brings it back. Full screen is the Mac's own, like any Mac app's. There's no edge glow or see-through background, and the background holds still while the lyrics play, so it stays light on the Mac (a see-through layer over the whole screen, redrawn 60 times a second, made a fanless MacBook overheat).
 - **Timing:** nudge the lyrics earlier or later if a song is off.
 - **Language:** English, Español, Português (Brasil), বাংলা and हिन्दी. It follows your computer, or pick one in **Settings › Language**. Lyrics always show in the language they're sung in, and Hindi and Bengali lyrics type out letter by letter without breaking.
 
@@ -93,7 +93,7 @@ setx ANTHROPIC_API_KEY "your-key"     (Windows; then restart Lyric Shower)
 | Ctrl+Alt+↑ / ↓ | Previous or next look, from anywhere (Ctrl+Alt+S also works) |
 | Ctrl+Alt+B | Next background |
 | Ctrl+Alt+G | Edge glow on or off (Windows) |
-| Ctrl+Alt+F | Full screen on or off, Windows (Esc also leaves it) |
+| Ctrl+Alt+F | Full screen on or off (Esc also leaves it; on a Mac, the green button and ⌃⌘F too) |
 | Ctrl+Alt+V | Save a lyric video file |
 | Ctrl+Alt+← / → | Lyrics 0.25 s earlier or later |
 

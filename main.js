@@ -71,6 +71,7 @@ function update(patch) {
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
   fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, fullscreen: false }));
   sendSettings();
+  if ('offset' in patch) toDevices(offsetLine());
   if (modeChanged) applyMode();
   if (!settings.visible || studioOpen()) hideLyrics();
   else if (settings.fullscreen) windowed ? reveal() : (win.show(), win.focus());
@@ -143,7 +144,7 @@ function remember(line) {
   try { m = JSON.parse(line); } catch { return; }
   if ('art' in m) lastArtLine = line;
   else lastNowLine = line;
-  for (const res of shareClients) res.write(`data: ${line}\n\n`);
+  toDevices(line);
   if ('art' in m) playingArt = m.art;
   else if ('title' in m) {
     const changed = (m.title && `${m.title}|${m.artist}`) !== (playing && `${playing.title}|${playing.artist}`);
@@ -279,6 +280,8 @@ const SHARE_PORT = 7171;
 const SHARE_FILES = /^\/(index\.html|style\.css|fonts\.css|i18n\.js|renderer\.js|lyrics\.js|shared\.js|stars\.js|reel\.js|assets\/fonts\/[\w.-]+\.woff2)$/; // every file index.html loads (test.js checks)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 const shareClients = new Set();
+const toDevices = (line) => { for (const res of shareClients) res.write(`data: ${line}\n\n`); };
+const offsetLine = () => JSON.stringify({ offset: settings.offset }); // the lyric timing set here, for the other devices too
 let shareServer = null;
 
 function startShare() {
@@ -288,9 +291,14 @@ function startShare() {
     const allowed = !!settings.shareKey && url.searchParams.get('k') === settings.shareKey;
     if (url.pathname === '/events' && allowed) { // the song, live (Server-Sent Events)
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      for (const line of [lastArtLine, lastNowLine]) if (line) res.write(`data: ${line}\n\n`);
+      for (const line of [offsetLine(), lastArtLine, lastNowLine]) if (line) res.write(`data: ${line}\n\n`);
       shareClients.add(res);
       req.on('close', () => shareClients.delete(res));
+      return;
+    }
+    if (url.pathname === '/artwork' && allowed) { // the cover the app found for the song, so every device shows the same one
+      artwork({ title: url.searchParams.get('title'), artist: url.searchParams.get('artist') })
+        .then((cover) => res.writeHead(200, { 'Content-Type': 'text/plain' }).end(cover || ''));
       return;
     }
     if (url.pathname === '/control' && req.method === 'POST' && allowed) {
@@ -332,11 +340,19 @@ async function openShare() {
   const url = `http://${lanAddress()}:${SHARE_PORT}/?k=${settings.shareKey}`;
   const qr = await require('qrcode').toDataURL(url, { margin: 1, width: 360 });
   if (shareWin && !shareWin.isDestroyed()) shareWin.close();
-  shareWin = new BrowserWindow({
-    width: 440, height: 640, resizable: false, title: tr('s_window'), backgroundColor: '#0c0a10', autoHideMenuBar: true,
-  });
-  shareWin.setAlwaysOnTop(onTop(), topLevel); // above the lyrics when they're on top
-  shareWin.loadFile('share.html', { query: { url, qr, lang: ui() } });
+  const w = (shareWin = new BrowserWindow({
+    width: 440, height: 640, resizable: false, show: false, title: tr('s_window'), backgroundColor: '#0c0a10', autoHideMenuBar: true,
+  }));
+  w.setAlwaysOnTop(onTop(), topLevel); // above the lyrics when they're on top
+  overFullScreen(w);
+  w.loadFile('share.html', { query: { url, qr, lang: ui() } });
+  w.once('ready-to-show', () => w.show());
+}
+
+// The Mac: Settings and the sharing window open over the lyrics' full screen (a plain window would open on the
+// desktop, out of sight).
+function overFullScreen(w) {
+  if (windowed) w.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true, skipTransformProcessType: true });
 }
 
 // Settings: a window of its own in the style of macOS System Settings (settings.html). It floats above the
@@ -356,6 +372,7 @@ function openSettings() {
     autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'settings-preload.js') },
   });
   settingsWin.setAlwaysOnTop(onTop(), topLevel); // above the lyrics when they're on top
+  overFullScreen(settingsWin);
   settingsWin.loadFile('settings.html');
   settingsWin.once('ready-to-show', () => settingsWin.show());
 }

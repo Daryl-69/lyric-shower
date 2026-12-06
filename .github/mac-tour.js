@@ -242,10 +242,14 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     });
     const checks = { atStart: await state() };
     await set({ fullscreen: true }); await wait(4); checks.fromSettings = await state(); shot('fullscreen-on');
-    await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(4); shot('fullscreen-settings-open');
+    // Settings and the sharing window open over the full-screen lyrics, not on the desktop out of sight
+    await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(5); shot('fullscreen-settings-open');
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
-    checks.settingsHasFullScreen = await settings(`!!document.querySelector('.switch[data-key="fullscreen"]')`);
+    await wait(2); checks.settingsHasFullScreen = await settings(`!!document.querySelector('.switch[data-key="fullscreen"]')`);
     await settings('window.close(); 0').catch(() => {}); await wait(3);
+    await main(`${E}.ipcMain.emit('share'); 0`); await wait(5); shot('fullscreen-share-open');
+    await main(`${E}.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('share.html'))?.close(); 0`); await wait(2);
+    checks.stillFullScreen = await state();
     await set({ fullscreen: false }); await wait(4); checks.leftFromSettings = await state(); shot('fullscreen-off');
     // what the green button does
     await main(`${W}.setFullScreen(true); 0`); await wait(4); checks.greenButtonIn = await state();
@@ -292,6 +296,15 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
       lines.push(`${String(i * 2).padStart(3)} s  app   ${JSON.stringify(a)}`, `       phone ${JSON.stringify(p)}${p.pos != null ? `  apart: ${(p.pos - a.pos).toFixed(2)} s` : ''}`);
     }
     shot('share-phone');
+    // the same cover on both, the computer's lyric timing followed, and how smoothly each draws
+    const coverOf = "(cover.shown || 'none').slice(0, 300)";
+    const [appCover, phoneCover] = await Promise.all([page(coverOf), phone(coverOf)]);
+    lines.push('', `same cover on the phone as in the app: ${appCover === phoneCover ? 'yes' : `NO (app ${appCover.slice(0, 40)}, phone ${phoneCover.slice(0, 40)})`}`);
+    await set({ offset: 1.25 }); await wait(2);
+    lines.push(`timing set to +1.25 s on the computer, the phone follows by: ${await phone('hostOffset')} s`);
+    await set({ offset: 0 }); await wait(1);
+    const [appFrames, phoneFrames] = await Promise.all([page(`(${FRAMES})(3000)`), phone(`(${FRAMES})(3000)`)]);
+    lines.push(`drawing, app:   ${JSON.stringify(appFrames)}`, `drawing, phone: ${JSON.stringify(phoneFrames)}`);
     lines.push('', "the phone page's console:", ...(log.length ? log : ['(nothing)']));
     lines.push('', `proxy settings: ${execFileSync('scutil', ['--proxy']).toString().replace(/\s+/g, ' ')}`);
     fs.writeFileSync(path.join(out, 'share-sync.txt'), lines.join('\n') + '\n');

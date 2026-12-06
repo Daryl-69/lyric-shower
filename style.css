@@ -628,5 +628,5 @@ body:is([data-style="aura"], :not(.chrome)) :is(.clock, .clock *),
 body.windowed:not(.fullscreen) { cursor: default; }
 body.windowed:not(.fullscreen) .drag { display: block; position: fixed; inset: 0 0 auto; height: 30px; -webkit-app-region: drag; }
 body.windowed [data-hit] { -webkit-app-region: no-drag; }
-body.windowed :is(.backdrop img, .smoke, .blob) { animation: none !important; }
+:is(body.windowed, .remote body) :is(.backdrop img, .smoke, .blob) { animation: none !important; } /* phones and tablets: less to draw, so the words keep time */
 body.windowed :is(.glow-layer, [data-toggle="glow"], .seg[data-key="bg"] [data-val="clear"]) { display: none !important; }
