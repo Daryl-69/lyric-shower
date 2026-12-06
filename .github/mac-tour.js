@@ -8,14 +8,16 @@
 //             hidden: smoothness, CPU, energy, memory
 //             (run with no screen recording, which would take CPU from what's being measured)
 //   soak      10 minutes playing one look, sampling memory every 30 s: does it keep climbing?
-//   tour      the guided tour to watch (recorded): every look, clocks, Settings, languages, sharing
+//   tour      the guided tour to watch (recorded): every look, clocks, Settings, full screen, languages, sharing
 //   finish    nothing playing at all (closes Chrome), measured
+//   fullscreen  the Mac's own full screen, however it's asked for, and leaving it: fullscreen-checks.json
+//   share     a second Chrome, standing in for a phone, opens the sharing link: is it in time with the app? share-sync.txt
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const [out, stage] = process.argv.slice(2);
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
-let n = { tour: 0, measure: 60, finish: 90 }[stage] || 0; // screenshot numbers: the tour first, then the rest
+let n = { tour: 0, measure: 60, fullscreen: 70, share: 80, finish: 90 }[stage] || 0; // screenshot numbers: the tour first, then the rest
 const shot = (name) => { execFileSync('screencapture', ['-x', path.join(out, `${String(++n).padStart(2, '0')}-${name}.png`)]); console.log('shot', n, name); };
 
 // Frames the lyrics page draws over `ms`, the gaps between them, and long tasks (main-thread work over 50 ms).
@@ -90,7 +92,7 @@ async function measure(label, page) {
   console.log('measured', label);
 }
 
-async function connect(port, pick) {
+async function connect(port, pick, onEvent) {
   for (let i = 0; i < 60; i++) {
     try {
       const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(pick);
@@ -99,7 +101,8 @@ async function connect(port, pick) {
         await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
         let id = 0;
         const pending = new Map();
-        ws.onmessage = (m) => { const d = JSON.parse(m.data); pending.get(d.id)?.(d); pending.delete(d.id); };
+        ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method) onEvent?.(d); pending.get(d.id)?.(d); pending.delete(d.id); };
+        if (onEvent) ws.send(JSON.stringify({ id: ++id, method: 'Runtime.enable' })); // the page's console and errors, from the start
         return async (expression) => {
           const d = await new Promise((ok) => { pending.set(++id, ok); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
           if (d.result?.exceptionDetails) throw new Error(`${expression.slice(0, 80)}: ${d.result.exceptionDetails.exception?.description}`);
@@ -144,7 +147,8 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
       page: await page("({ windowed: document.body.classList.contains('windowed'), glow: document.body.classList.contains('glow'), glowLayer: getComputedStyle(document.querySelector('.glow-layer')).display, blobMoving: getComputedStyle(document.querySelector('.blob')).animationName })"),
     });
     const checks = { atStart: await windowState() };
-    await set({ fullscreen: true }); await wait(2); checks.afterAskingForFullScreen = await windowState();
+    await set({ fullscreen: true }); await wait(4); checks.afterAskingForFullScreen = await windowState();
+    await set({ fullscreen: false }); await wait(4); checks.afterLeavingFullScreen = await windowState();
     await main(`${W}.close(); 0`); await wait(2); checks.afterCloseButton = await windowState(); // hides it, the app keeps running
     await set({ visible: true }); await wait(2); checks.afterShowingAgain = await windowState();
     fs.writeFileSync(path.join(out, 'window-checks.json'), JSON.stringify(checks, null, 1));
@@ -152,6 +156,10 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
 
     await set({ style: 'aura' }); await wait(3);
     for (const style of LOOKS) { await set({ style }); await wait(2); await at(`playing, window: ${style}`, page); }
+    // the Mac's own full screen: the whole display to draw
+    await set({ style: 'aura', fullscreen: true }); await wait(4); await at('playing, full screen: aura', page);
+    await set({ style: 'lens' }); await wait(2); await at('playing, full screen: lens', page);
+    await set({ style: 'aura', fullscreen: false }); await wait(4);
     await set({ style: 'aura', bg: 'black' }); await wait(2); await at('playing, window: background black', page);
     await set({ bg: 'art', style: 'lens' }); // Aura has no clock
     for (const clock of CLOCKS) { await set({ clock }); await wait(1); await at(`playing, window clock: ${clock}`, page); }
@@ -199,7 +207,10 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     for (const clock of CLOCKS) { await set({ clock }); await say(`Clock: ${clock}`, 2); await wait(3); shot(`clock-${clock}`); }
     await set({ clock: 'bold' });
     for (const clockColor of ['gradient', 'rainbow', 'mint', 'auto']) { await set({ clockColor }); await say(`Clock colour: ${clockColor}`, 2); await wait(3); shot(`clock-colour-${clockColor}`); }
-    await set({ style: 'aura', fullscreen: false }); await wait(3);
+    // the Mac's own full screen (what the green button does), then back to the window
+    await set({ style: 'aura', fullscreen: true }); await wait(4); await say('Full screen, in a space of its own'); await wait(3); shot('fullscreen-aura');
+    await set({ style: 'karaoke' }); await wait(5); shot('fullscreen-karaoke');
+    await set({ style: 'aura', fullscreen: false }); await wait(4); shot('back-in-the-window');
     await main(`${E}.ipcMain.emit('open-settings', {}); 0`);
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
     await wait(3);
@@ -214,8 +225,77 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     await wait(2);
     await main(`${E}.ipcMain.emit('share'); 0`); await wait(4); shot('share-qr');
     const link = await main(`new URL(${E}.BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).find((u) => u.includes('share.html'))).searchParams.get('url')`);
-    spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--user-data-dir=/tmp/chrome', link], { detached: true, stdio: 'ignore' }).unref();
-    await wait(10); shot('other-device-page');
+    // a phone-sized Chrome of its own, beside the app's window
+    spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--user-data-dir=/tmp/phone-tour', '--no-first-run', '--no-default-browser-check',
+      '--window-size=420,700', '--window-position=600,40', link], { detached: true, stdio: 'ignore' }).unref();
+    await wait(15); shot('other-device-page');
+    try { execFileSync('pkill', ['-f', 'user-data-dir=/tmp/phone-tour']); } catch {}
+  }
+
+  if (stage === 'fullscreen') {
+    const W = `${E}.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))`;
+    const state = async () => ({
+      ...(await main(`(() => { const w = ${W}, d = ${E}.screen.getDisplayMatching(w.getBounds()); return { bounds: w.getBounds(), display: d.bounds, visible: w.isVisible(), fullScreen: w.isFullScreen(), onTop: w.isAlwaysOnTop() }; })()`)),
+      page: await page(`({ fullscreen: document.body.classList.contains('fullscreen'), windowed: document.body.classList.contains('windowed'),
+        dragStrip: getComputedStyle(document.querySelector('.drag')).display, pointer: getComputedStyle(document.body).cursor,
+        fullScreenButton: getComputedStyle(document.querySelector('.controls [data-toggle="fullscreen"]')).display })`),
+    });
+    const checks = { atStart: await state() };
+    await set({ fullscreen: true }); await wait(4); checks.fromSettings = await state(); shot('fullscreen-on');
+    await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(4); shot('fullscreen-settings-open');
+    const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
+    checks.settingsHasFullScreen = await settings(`!!document.querySelector('.switch[data-key="fullscreen"]')`);
+    await settings('window.close(); 0').catch(() => {}); await wait(3);
+    await set({ fullscreen: false }); await wait(4); checks.leftFromSettings = await state(); shot('fullscreen-off');
+    // what the green button does
+    await main(`${W}.setFullScreen(true); 0`); await wait(4); checks.greenButtonIn = await state();
+    await main(`${W}.setFullScreen(false); 0`); await wait(4); checks.greenButtonOut = await state();
+    // hidden while full screen (the menu-bar icon, ⌃⌥L): back on the desktop, no empty black space left
+    await set({ fullscreen: true }); await wait(4);
+    await set({ visible: false }); await wait(5); checks.hiddenFromFullScreen = await state(); shot('fullscreen-then-hidden');
+    await set({ visible: true }); await wait(3); checks.shownAgain = await state();
+    // floating, then full screen: nothing floats in full screen, and it floats again after
+    await set({ float: true }); await wait(1); checks.floating = await state();
+    await set({ fullscreen: true }); await wait(4); checks.floatingThenFullScreen = await state();
+    await set({ fullscreen: false }); await wait(4); checks.floatingAfter = await state();
+    await set({ float: false });
+    // Esc in the lyrics leaves full screen
+    await set({ fullscreen: true }); await wait(4);
+    await page("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); 0"); await wait(4); checks.afterEsc = await state();
+    fs.writeFileSync(path.join(out, 'fullscreen-checks.json'), JSON.stringify(checks, null, 1));
+  }
+
+  if (stage === 'share') {
+    await main(`${E}.ipcMain.emit('share'); 0`); await wait(3);
+    const link = await main(`new URL(${E}.BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).find((u) => u.includes('share.html'))).searchParams.get('url')`);
+    const lines = [`link: ${link}`];
+    // the stream another device gets, straight from the app, for 4 s (covers cut short)
+    const raw = path.join(out, 'share-events-raw.txt');
+    try { execFileSync('curl', ['-sN', '--max-time', '4', '-o', raw, link.replace('/?k=', '/events?k=')]); } catch {} // curl stops at the time limit
+    const events = fs.existsSync(raw) ? fs.readFileSync(raw, 'utf8').split('\n').filter((l) => l.startsWith('data:')) : [];
+    fs.writeFileSync(path.join(out, 'share-events.txt'), events.map((l) => l.slice(0, 300)).join('\n') + '\n');
+    try { fs.unlinkSync(raw); } catch {}
+    lines.push(`messages in 4 s: ${events.length}`);
+    // the phone: a second Chrome of its own, opening the link
+    const log = [];
+    spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--user-data-dir=/tmp/phone', '--no-first-run', '--no-default-browser-check',
+      '--remote-debugging-port=9333', '--window-size=420,700', '--window-position=600,40', link], { detached: true, stdio: 'ignore' }).unref();
+    const phone = await connect(9333, (t) => t.type === 'page' && t.url.includes(':7171/'), (d) => {
+      if (d.method === 'Runtime.consoleAPICalled') log.push(`console.${d.params.type}: ${d.params.args.map((a) => a.value ?? a.description).join(' ')}`.slice(0, 500));
+      if (d.method === 'Runtime.exceptionThrown') log.push(`error: ${d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text}`.slice(0, 500));
+    });
+    const STATE = `({ pos: +position().toFixed(2), dur: clock.duration, playing: clock.playing, title: el.title.textContent, lyrics: track ? track.status + ' ' + track.lines.length : null,
+      shows: el.cur.textContent + ' / ' + el.dur.textContent, toast: el.toast.classList.contains('show') ? el.toast.textContent : '' })`;
+    for (let i = 1; i <= 12; i++) {
+      await wait(2);
+      const [a, p] = await Promise.all([page(STATE), phone(STATE).catch((e) => ({ error: e.message.slice(0, 200) }))]);
+      lines.push(`${String(i * 2).padStart(3)} s  app   ${JSON.stringify(a)}`, `       phone ${JSON.stringify(p)}${p.pos != null ? `  apart: ${(p.pos - a.pos).toFixed(2)} s` : ''}`);
+    }
+    shot('share-phone');
+    lines.push('', "the phone page's console:", ...(log.length ? log : ['(nothing)']));
+    lines.push('', `proxy settings: ${execFileSync('scutil', ['--proxy']).toString().replace(/\s+/g, ' ')}`);
+    fs.writeFileSync(path.join(out, 'share-sync.txt'), lines.join('\n') + '\n');
+    try { execFileSync('pkill', ['-f', 'user-data-dir=/tmp/phone']); } catch {}
   }
 
   if (stage === 'finish') {

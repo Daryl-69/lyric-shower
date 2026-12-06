@@ -43,9 +43,11 @@ const SETTABLE = {
 };
 
 let win, tray, player, studio, shareWin, settingsWin, quitting = false;
-// On a Mac the lyrics live in a normal window: no see-through layer over the whole screen, no full-screen mode and no
-// edge glow. A full-screen layer redrawn 60 times a second overheated a fanless MacBook; a window redraws only itself.
+// On a Mac the lyrics live in a normal window: no see-through layer over the whole screen and no edge glow (a layer
+// over the whole screen, redrawn 60 times a second, overheated a fanless MacBook; a window redraws only itself).
+// Its full screen is the Mac's own, in a space of its own like any Mac app's: the green button, ⌃⌘F or Ctrl+Option+F.
 const windowed = process.platform === 'darwin';
+let macFull = false; // the Mac window is in (or still leaving) its full screen
 const backgrounds = () => Object.keys(BACKGROUNDS).filter((id) => !(windowed && id === 'clear')); // see-through needs the overlay
 let playing = null, playingArt = null, savedVideo = null; // what the helper last reported, for the studio
 const studioOpen = () => studio && !studio.isDestroyed();
@@ -56,12 +58,11 @@ const tr = (key, vars) => I18N.t(ui(), key, vars);
 // What the pages are told: the saved settings plus the language to show them in.
 const view = () => ({ ...settings, ui: ui(), locale: app.getLocale() });
 function sendSettings() {
-  send('settings', windowed ? { ...view(), windowed, fullscreen: false, glow: false } : view());
+  send('settings', windowed ? { ...view(), windowed, glow: false } : view());
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', view());
 }
 
 function update(patch) {
-  if (windowed) patch.fullscreen = false;
   if (patch.fullscreen) patch.visible = true;
   if (patch.visible === false) patch.fullscreen = false;
   const modeChanged = ['fullscreen', 'float'].some((k) => k in patch && patch[k] !== settings[k]);
@@ -71,26 +72,36 @@ function update(patch) {
   fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, fullscreen: false }));
   sendSettings();
   if (modeChanged) applyMode();
-  if (!settings.visible || studioOpen()) win.hide();
-  else if (settings.fullscreen) { win.show(); win.focus(); }
+  if (!settings.visible || studioOpen()) hideLyrics();
+  else if (settings.fullscreen) windowed ? reveal() : (win.show(), win.focus());
   else if (!win.isVisible()) windowed ? reveal() : win.showInactive(); // the overlay: showing again would lift it above the app in use
   buildMenu();
 }
 // The Mac's window, brought to the front (a menu-bar app isn't the active app until it asks)
 const reveal = () => { win.show(); app.focus({ steal: true }); };
+// A Mac window on its way out of full screen is hidden once it's back on the desktop: hidden mid-way, it left an empty
+// black space behind.
+function hideLyrics() {
+  if (macFull) win.once('leave-full-screen', () => (!settings.visible || studioOpen()) && win.hide());
+  else win.hide();
+}
 
 // Overlay: clicks fall through to the desktop except over the controls. Full screen: a normal window that takes the mouse and keys.
 // On top of other apps only in full screen or when set to float; otherwise it sits on the desktop like a widget
 // and the apps in use cover it. Settings and the sharing window follow, so they're never stuck under it.
-// The Mac's window floats like any floating window (the overlay's level is above even full-screen apps).
-const onTop = () => settings.fullscreen || settings.float;
+// The Mac's window floats like any floating window (the overlay's level is above even full-screen apps); in its own
+// full screen it has a space to itself, so nothing needs to float.
+const onTop = () => (windowed ? settings.float && !settings.fullscreen : settings.fullscreen || settings.float);
 const topLevel = windowed ? 'floating' : 'screen-saver';
 function applyMode() {
   if (!windowed) {
     win.setFocusable(settings.fullscreen);
     win.setIgnoreMouseEvents(!settings.fullscreen);
   }
-  for (const w of [win, settingsWin, shareWin]) if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop(), topLevel);
+  for (const w of [win, settingsWin, shareWin]) {
+    if (w && !w.isDestroyed() && !(w === win && macFull)) w.setAlwaysOnTop(onTop(), topLevel); // the Mac window: once it's out of full screen
+  }
+  if (windowed) win.setFullScreen(settings.fullscreen); // Electron skips a change it's already making
 }
 
 // What's playing: Apple scripting on a Mac (now-mac.js); on Windows a small helper reading the media session
@@ -150,7 +161,7 @@ function openStudio() {
     title: 'Lyric Shower Studio', webPreferences: { preload: path.join(__dirname, 'studio-preload.js') },
   });
   studio.loadFile('studio.html');
-  win.hide();
+  hideLyrics();
   studio.on('closed', () => {
     studio = null;
     if (settings.visible) { win.showInactive(); if (!windowed) win.setBounds(screen.getPrimaryDisplay().bounds); }
@@ -389,7 +400,7 @@ function buildMenu() {
     { label: tr('m_settings'), click: openSettings },
     { type: 'separator' },
     { label: tr('visible'), type: 'checkbox', checked: settings.visible, accelerator: 'Ctrl+Alt+L', click: () => update({ visible: !settings.visible }) },
-    ...(windowed ? [] : [{ label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) }]),
+    { label: tr('fullscreen'), type: 'checkbox', checked: settings.fullscreen, accelerator: 'Ctrl+Alt+F', click: () => update({ fullscreen: !settings.fullscreen }) },
     { label: tr('float'), type: 'checkbox', checked: settings.float, click: () => update({ float: !settings.float }) },
     { label: tr('m_video'), accelerator: 'Ctrl+Alt+V', click: openStudio },
     { label: tr('m_shareOpen'), click: openShare },
@@ -438,7 +449,7 @@ else app.whenReady().then(() => {
   win = new BrowserWindow(windowed ? {
     // the Mac: an ordinary window, opaque (nothing behind it to blend), with the traffic lights over the lyrics
     width: 960, height: 600, minWidth: 480, minHeight: 320, show: false, title: 'Lyric Shower',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 14 }, fullscreenable: false, backgroundColor: '#0d0a14',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 14 }, backgroundColor: '#0d0a14',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   } : {
     ...bounds, transparent: true, frame: false, resizable: false, movable: false,
@@ -449,6 +460,13 @@ else app.whenReady().then(() => {
   if (windowed) {
     // the close button hides the window; the menu-bar icon (or Ctrl+Option+L) brings it back
     win.on('close', (e) => { if (!quitting) { e.preventDefault(); update({ visible: false }); } });
+    // full screen however it was asked for (the green button, ⌃⌘F, Fn F, Settings, the menu): Settings and the menu follow
+    win.on('enter-full-screen', () => { macFull = true; if (!settings.fullscreen) update({ fullscreen: true }); });
+    win.on('leave-full-screen', () => {
+      macFull = false;
+      if (settings.fullscreen) update({ fullscreen: false });
+      else win.setAlwaysOnTop(onTop(), topLevel);
+    });
   } else {
     // Clicks fall through to the desktop, except over the controls and settings dot (the page says when).
     // Electron's mouse-move forwarding is unreliable on Windows, so we read the cursor ourselves and ask the page what's under it.
@@ -514,7 +532,7 @@ else app.whenReady().then(() => {
   buildMenu();
 
   globalShortcut.register('Ctrl+Alt+L', () => update({ visible: !settings.visible }));
-  if (!windowed) globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
+  globalShortcut.register('Ctrl+Alt+F', () => update({ fullscreen: !settings.fullscreen }));
   globalShortcut.register('Ctrl+Alt+V', openStudio);
   globalShortcut.register('Ctrl+Alt+S', () => cycleStyle(1));
   globalShortcut.register('Ctrl+Alt+Up', () => cycleStyle(-1));

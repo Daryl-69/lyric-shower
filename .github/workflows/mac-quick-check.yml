@@ -1,0 +1,72 @@
+# Quick checks on one of GitHub's Macs while a change is being made: runs the app from source (no DMG to build), plays
+# a song in Chrome, then checks the Mac's full screen and the sharing link (a second Chrome standing in for a phone).
+# The results are added to the "mac-test-drive" pre-release as quick-* files. Runs on pushes to the mac-check branch;
+# the full test drive (mac-test-drive.yml) runs when the change reaches main.
+name: Mac quick check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-check]
+
+permissions:
+  contents: write # to add the results to the "mac-test-drive" pre-release
+
+concurrency: { group: mac-quick-check, cancel-in-progress: true }
+
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci
+      - name: Build the Now Playing reader
+        run: |
+          git clone -q https://github.com/ungive/mediaremote-adapter.git /tmp/mra
+          git -C /tmp/mra checkout -q 9e9dcbe4f05e322a35e818c256b3e960c3a74f28
+          cmake -S /tmp/mra -B /tmp/mra/build -DCMAKE_BUILD_TYPE=Release && cmake --build /tmp/mra/build --target MediaRemoteAdapter
+          mkdir -p build/mediaremote
+          cp -R /tmp/mra/build/MediaRemoteAdapter.framework /tmp/mra/bin/mediaremote-adapter.pl /tmp/mra/LICENSE build/mediaremote/
+
+      - name: Play a song, run the app from source, check
+        run: |
+          set -x
+          mkdir -p out player
+          # a quiet tone with the length and tags of a song LRCLIB has word-synced lyrics for (see mac-test-drive.yml)
+          python3 -c "
+          import wave, struct, math
+          w = wave.open('player/song.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+          w.writeframes(b''.join(struct.pack('<h', int(600 * math.sin(2 * math.pi * 220 * i / 8000))) for i in range(8000 * 200))); w.close()"
+          cat > player/index.html <<'HTML'
+          <!doctype html><title>Blinding Lights - player</title>
+          <body style="background:#111;color:#eee;font:24px system-ui;padding:40px"><p>Playing: Blinding Lights, The Weeknd</p>
+          <audio id="a" src="song.wav" autoplay loop controls></audio>
+          <script>
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours' });
+            document.getElementById('a').play();
+          </script>
+          HTML
+          (cd player && python3 -m http.server 8765 > /dev/null 2>&1 &)
+          sleep 1
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+            --user-data-dir=/tmp/chrome --autoplay-policy=no-user-gesture-required --window-size=900,600 \
+            "http://localhost:8765/" > /dev/null 2>&1 &
+          sleep 10
+          npx electron . --inspect=9229 --remote-debugging-port=9222 > out/app-log.txt 2>&1 &
+          sleep 20
+          node .github/mac-tour.js out fullscreen > out/tour-log.txt 2>&1 || echo "fullscreen failed" >> out/tour-log.txt
+          node .github/mac-tour.js out share >> out/tour-log.txt 2>&1 || echo "share failed" >> out/tour-log.txt
+          set +e
+          pkill -f Electron.app; sleep 3
+          grep -inE "error|exception|uncaught|fatal|crash|failed" out/app-log.txt > out/errors.txt || echo "no errors in the app's log" > out/errors.txt
+          cd out && for f in *; do mv "$f" "quick-$f"; done && echo "$GITHUB_SHA" > "quick-done-${GITHUB_SHA::7}.txt"; ls -la
+
+      - if: always()
+        run: |
+          gh release view mac-test-drive > /dev/null 2>&1 || gh release create mac-test-drive --prerelease --latest=false \
+            --title "Mac test drive (not a release)" --notes "Results of the latest Mac test drive. Not something to install."
+          gh release upload mac-test-drive out/* --clobber
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

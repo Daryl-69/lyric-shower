@@ -181,8 +181,8 @@ function build() {
   const nav = $('.pages'), scroll = $('.scroll');
   nav.replaceChildren(...PAGES.map((p) => h('button', { class: 'page-tab', role: 'tab', id: `tab-${p.id}`, 'aria-controls': `page-${p.id}`, 'data-page': p.id,
     on: { click: () => show(p.id) } }, badge(p), h('span', {}, t(p.title)))));
-  // The Mac's lyrics are a window: it has no full screen, no edge glow and no see-through background.
-  const shown = (r) => !(S.windowed && (r.key === 'fullscreen' || r.key === 'glow' || (r.key === 'bg' && r.val === 'clear')));
+  // The Mac's lyrics are a window: it has no edge glow and no see-through background.
+  const shown = (r) => !(S.windowed && (r.key === 'glow' || (r.key === 'bg' && r.val === 'clear')));
   scroll.replaceChildren(...PAGES.map((p) => h('section', { class: 'page', role: 'tabpanel', id: `page-${p.id}`, 'aria-labelledby': `tab-${p.id}`, 'data-page': p.id, 'data-title': words(p.title) },
     h('header', { class: 'page-head' }, badge(p, true), h('h1', {}, t(p.title))),
     p.sections.map((s) => ({ ...s, rows: s.rows.filter(shown) })).filter((s) => s.rows.length).map((s) => h('div', { class: 'section' },
