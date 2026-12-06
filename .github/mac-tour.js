@@ -115,6 +115,17 @@ async function connect(port, pick, onEvent) {
   throw new Error(`nothing to drive on port ${port}`);
 }
 
+// The sharing window's link, once that window has loaded (up to 20 s); every window's address if it never does.
+async function shareLink(main, E) {
+  const urls = `${E}.BrowserWindow.getAllWindows().map((w) => w.webContents.getURL())`;
+  for (let i = 0; i < 20; i++) {
+    const u = (await main(urls)).find((x) => x.includes('share.html'));
+    if (u) return new URL(u).searchParams.get('url');
+    await wait(1);
+  }
+  throw new Error(`no sharing window; windows: ${(await main(urls)).map((x) => x.slice(0, 80)).join(', ')}`);
+}
+
 const LOOKS = ['aura', 'lens', 'kinetic', 'constellation', 'messages', 'karaoke', 'captions', 'typewriter', 'pop', 'cover'];
 const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 'liquid', 'flip', 'dots', 'analog', 'blood'];
 
@@ -224,7 +235,7 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     await settings('window.close(); 0').catch(() => {});
     await wait(2);
     await main(`${E}.ipcMain.emit('share'); 0`); await wait(4); shot('share-qr');
-    const link = await main(`new URL(${E}.BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).find((u) => u.includes('share.html'))).searchParams.get('url')`);
+    const link = await shareLink(main, E);
     // a phone-sized Chrome of its own, beside the app's window
     spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--user-data-dir=/tmp/phone-tour', '--no-first-run', '--no-default-browser-check',
       '--window-size=420,700', '--window-position=600,40', link], { detached: true, stdio: 'ignore' }).unref();
@@ -246,6 +257,8 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
     await main(`${E}.ipcMain.emit('open-settings', {}); 0`); await wait(5); shot('fullscreen-settings-open');
     const settings = await connect(9222, (t) => t.type === 'page' && t.url.includes('settings.html'));
     await wait(2); checks.settingsHasFullScreen = await settings(`!!document.querySelector('.switch[data-key="fullscreen"]')`);
+    await settings(`document.querySelector('.tile[data-val="karaoke"]').click(); 0`); await wait(4); shot('fullscreen-settings-after-picking-a-look'); // Settings stays in front
+    await set({ style: 'aura' });
     await settings('window.close(); 0').catch(() => {}); await wait(3);
     await main(`${E}.ipcMain.emit('share'); 0`); await wait(5); shot('fullscreen-share-open');
     await main(`${E}.BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('share.html'))?.close(); 0`); await wait(2);
@@ -271,7 +284,7 @@ const CLOCKS = ['bold', 'thin', 'serif', 'stacked', 'outline', 'neon', 'glass', 
 
   if (stage === 'share') {
     await main(`${E}.ipcMain.emit('share'); 0`); await wait(3);
-    const link = await main(`new URL(${E}.BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).find((u) => u.includes('share.html'))).searchParams.get('url')`);
+    const link = await shareLink(main, E);
     const lines = [`link: ${link}`];
     // the stream another device gets, straight from the app, for 4 s (covers cut short)
     const raw = path.join(out, 'share-events-raw.txt');

@@ -74,8 +74,9 @@ function update(patch) {
   if ('offset' in patch) toDevices(offsetLine());
   if (modeChanged) applyMode();
   if (!settings.visible || studioOpen()) hideLyrics();
-  else if (settings.fullscreen) windowed ? reveal() : (win.show(), win.focus());
-  else if (!win.isVisible()) windowed ? reveal() : win.showInactive(); // the overlay: showing again would lift it above the app in use
+  else if (settings.fullscreen) { // brought forward as it goes full screen, not at every change (Settings stays in front)
+    if (modeChanged || !win.isVisible()) windowed ? reveal() : (win.show(), win.focus());
+  } else if (!win.isVisible()) windowed ? reveal() : win.showInactive(); // the overlay: showing again would lift it above the app in use
   buildMenu();
 }
 // The Mac's window, brought to the front (a menu-bar app isn't the active app until it asks)
@@ -349,10 +350,12 @@ async function openShare() {
   w.once('ready-to-show', () => w.show());
 }
 
-// The Mac: Settings and the sharing window open over the lyrics' full screen (a plain window would open on the
-// desktop, out of sight).
+// The Mac: Settings and the sharing window open over the lyrics' full screen. A window that may go full screen itself
+// opens full screen in a space of its own there (as macOS does for any app's new windows), covering the lyrics.
 function overFullScreen(w) {
-  if (windowed) w.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  if (!windowed) return;
+  w.setFullScreenable(false);
+  w.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: true, skipTransformProcessType: true });
 }
 
 // Settings: a window of its own in the style of macOS System Settings (settings.html). It floats above the
